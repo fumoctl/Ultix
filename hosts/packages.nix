@@ -5,6 +5,10 @@
 }:
 
 {
+  imports = [ inputs.rstream.nixosModules.default ];
+
+  programs.rstream.enable = true;
+
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;

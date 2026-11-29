@@ -20,6 +20,7 @@
     nix-alien.url = "github:thiagokokada/nix-alien";
     windscribe-nix.url = "github:fumoctl/windscribe-nix";
     portal-screen-mirror.url = "github:fumoctl/portal-screen-mirror";
+    rstream.url = "github:fumoctl/RStream-App/latest";
     antigravity-nix.url = "github:jacopone/antigravity-nix";
   };
 
