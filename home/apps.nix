@@ -12,7 +12,7 @@
 
     # --- LaTeX ---
     # Full TeX Live (pdflatex/xelatex/lualatex, biber, latexmk, synctex, every package).
-    # Raw `.tex` editing + PDF preview/SyncTeX is covered by VSCodium's LaTeX Workshop below.
+    # Raw `.tex` editing + PDF preview/SyncTeX is covered by VSCodium's LaTeX Workshop extension.
     texliveFull
     texlab # LSP, used by the VSCodium LaTeX Workshop setup below
     tectonic # fast self-contained engine for quick one-off builds
@@ -248,6 +248,9 @@
       };
       declarativeMcp = (pkgs.formats.json { }).generate "antigravity-mcp.json" {
         mcpServers = {
+          cloudflare = {
+            serverUrl = "https://mcp.cloudflare.com/mcp";
+          };
           context7 = {
             command = lib.getExe bunxMcp;
             args = [ "@upstash/context7-mcp@latest" ];
