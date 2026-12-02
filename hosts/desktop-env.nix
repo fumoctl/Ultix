@@ -99,6 +99,26 @@ in
     alsa.support32Bit = true;
     pulse.enable = true;
     jack.enable = true;
+    # BlackShark V2 Pro PS 2.4 (USB1532:1014) has a broken USB HW mixer curve
+    # (volume only drops below ~5%). Software mixing fixes 0-100% scaling and
+    # caps peak output at -19.1 dB (104.1 dB RTINGS max SPL -> ~85 dB SPL).
+    wireplumber.extraConfig."51-blackshark-volume" = {
+      "monitor.alsa.rules" = [
+        {
+          matches = [ { "device.name" = "~alsa_card\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
+          actions.update-props = {
+            "api.alsa.soft-mixer" = true;
+            "api.alsa.ignore-dB" = true;
+          };
+        }
+        {
+          matches = [ { "node.name" = "~alsa_output\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
+          actions.update-props = {
+            "channelmix.max-volume" = 0.111; # 10^(-19.1/20): 104.1 dB max SPL -> 85 dB SPL
+          };
+        }
+      ];
+    };
   };
 
   hardware.bluetooth = {
