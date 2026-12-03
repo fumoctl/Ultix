@@ -7,7 +7,8 @@
 {
   home.packages = with pkgs; [
     # Editors & AI coding tools
-    google-antigravity
+    # Run outside bwrap FHS so rootless Podman/sudo work; reuse Brave for /browser.
+    (google-antigravity-no-fhs.override { browserPkg = brave; })
     google-antigravity-cli
 
     # --- LaTeX ---
