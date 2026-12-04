@@ -18,6 +18,7 @@
       "com.github.Matoking.protontricks"
       "com.ranfdev.DistroShelf"
       "it.mijorus.gearlever"
+      "net.agalwood.Motrix"
       "org.qbittorrent.qBittorrent"
     ];
     update.auto = {
@@ -42,6 +43,11 @@
           "QT_PLUGIN_PATH"
           "LD_LIBRARY_PATH"
           "QT_QPA_PLATFORM_PLUGIN_PATH"
+        ];
+      };
+      "net.agalwood.Motrix" = {
+        Context.filesystems = [
+          "home"
         ];
       };
       "org.qbittorrent.qBittorrent" = {
