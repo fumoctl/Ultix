@@ -145,6 +145,7 @@
     ripgrep
     fd
     btrfs-progs
+    ntfsprogs-plus
     libsecret
     seahorse
 

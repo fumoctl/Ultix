@@ -29,7 +29,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 - **Input Tuning**: `us` (`altgr-intl`) keyboard layout, flat mouse acceleration profile (1:1 tracking), and natural touchpad scrolling.
 
 ### ⚡ Kernel & Hardware Performance
-- **Optimized Kernels**: Zen 4 LTO CachyOS kernel (`linuxPackages_cachyos-lto-znver4` from **Chaotic-Nyx**) on `ultix-desktop` and **XanMod** (`linuxPackages_xanmod`) on `ultix-laptop`.
+- **Optimized Kernels**: CachyOS kernels from **Chaotic-Nyx** — Zen 4 LTO (`linuxPackages_cachyos-lto-znver4`) on `ultix-desktop` and GCC (`linuxPackages_cachyos-gcc`) on `ultix-laptop`.
 - **Wine Synchronization**: `ntsync` kernel module enabled for low-overhead Wine/Proton thread synchronization.
 - **System Tuning**: `vm.max_map_count = 2147483642` (SteamOS default), raised `inotify` watch/instance limits, and `1048576` `nofile` limits across PAM and systemd.
 - **Laptop & Hybrid Graphics**: TUXEDO hardware support (`tuxedo-drivers`, `tuxedo-rs`, `tailor-gui`) and open NVIDIA kernel modules with fine-grained power management and PRIME offload (`nvidia-offload`) on `ultix-laptop`.

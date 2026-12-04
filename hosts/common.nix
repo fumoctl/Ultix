@@ -83,6 +83,8 @@
     };
 
     kernelModules = [ "ntsync" ];
+    # Prefer Namjae Jeon's in-kernel `ntfs` (NTFSPlus) driver over Paragon `ntfs3`
+    blacklistedKernelModules = [ "ntfs3" ];
 
     kernel.sysctl = {
       "vm.max_map_count" = 2147483642;

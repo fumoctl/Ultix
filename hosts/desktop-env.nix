@@ -233,7 +233,41 @@ in
   xdg.mime.enable = true;
 
   services.gvfs.enable = true;
-  services.udisks2.enable = true;
+  services.udisks2 = {
+    enable = true;
+    # Route Dolphin/Solid NTFS mounts to Namjae Jeon's in-kernel `ntfs` driver
+    # (`udisks2` defaults to `ntfs_drivers=ntfs3,ntfs` and legacy `ntfs-3g` options).
+    settings."mount_options.conf".defaults = {
+      ntfs_drivers = [ "ntfs" ];
+      "ntfs:ntfs_defaults" = [
+        "uid=$UID"
+        "gid=$GID"
+        "windows_names"
+      ];
+      "ntfs:ntfs_allow" = [
+        "uid=$UID"
+        "gid=$GID"
+        "umask"
+        "dmask"
+        "fmask"
+        "iocharset"
+        "nls"
+        "windows_names"
+        "discard"
+        "sparse"
+        "disable_sparse"
+        "nohidden"
+        "sys_immutable"
+        "showmeta"
+        "show_sys_files"
+        "preallocated_size"
+        "hide_dot_files"
+        "nocase"
+        "case_sensitive"
+        "errors"
+      ];
+    };
+  };
   services.udev.packages = [ pkgs.media-player-info ];
 
   services.dbus.packages = with pkgs.kdePackages; [

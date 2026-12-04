@@ -141,6 +141,7 @@ in
 
       shell = {
         avatar_path = "${config.home.homeDirectory}/.fumoctl.jpg";
+        polkit_agent = true;
         show_location = false;
         launch_apps_as_systemd_services = true;
         umbriel_overview_type_to_launch_enabled = true;

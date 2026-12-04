@@ -51,7 +51,7 @@ Ultix/
 | Host | Dir | Hardware | Kernel & Boot |
 | --- | --- | --- | --- |
 | **`ultix-desktop`** | `hosts/desktop/` | AMD Zen 4, AMD dGPU (`amdgpu`, `amdgpu.runpm=0`) | `linuxPackages_cachyos-lto-znver4` (`_latest` fallback), Limine |
-| **`ultix-laptop`** | `hosts/laptop/` | TUXEDO, AMD iGPU + NVIDIA open PRIME, `tuxedo-{drivers,rs}`, `captive-browser` (Brave) | `linuxPackages_xanmod`, Limine |
+| **`ultix-laptop`** | `hosts/laptop/` | TUXEDO, AMD iGPU + NVIDIA open PRIME, `tuxedo-{drivers,rs}`, `captive-browser` (Brave) | `linuxPackages_cachyos-gcc`, Limine |
 
 - **Single arch (`x86_64-linux`) & user (`fumoctl`)**: No `eachSystem`/`aarch64` conditionals unless asked. UID `1000`, group `fumoctl`, `linger = true`, `autoSubUidGidRange = true`; shared HM + `/persist`, host diffs gated in `hosts/{desktop,laptop}/*.nix`.
 
