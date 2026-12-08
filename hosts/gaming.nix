@@ -877,6 +877,68 @@ in
       force = true;
     };
 
+    # Declarative MangoHud config; raw text preserves line order required by
+    # `legacy_layout=0` (HM's `programs.mangohud.settings` sorts keys alphabetically).
+    xdg.configFile."MangoHud/MangoHud.conf" = {
+      force = true;
+      text = ''
+        legacy_layout=0
+
+        background_alpha=0.4
+        round_corners=10
+        background_color=000000
+        font_size=18
+        text_color=FFFFFF
+        position=top-left
+        toggle_hud=Shift_R+F12
+        gpu_list=0
+        table_columns=5
+        gpu_text=GPU
+        gpu_stats
+        gpu_load_change
+        gpu_load_value=50,90
+        gpu_load_color=FFFFFF,FFAA7F,CC0000
+        vram
+        vram_color=AD64C1
+        gpu_core_clock
+        gpu_mem_clock
+        gpu_temp
+        gpu_power
+        gpu_color=2E9762
+        cpu_text=CPU
+        cpu_stats
+        cpu_load_change
+        cpu_load_value=50,90
+        cpu_load_color=FFFFFF,FFAA7F,CC0000
+        cpu_mhz
+        cpu_temp
+        cpu_power
+        cpu_color=2E97CB
+        ram
+        ram_color=C26693
+        battery
+        battery_color=00FF00
+        fps
+        fps_metrics=avg,0.01
+        engine_version
+        engine_color=EB5B5B
+        wine
+        wine_color=EB5B5B
+        fps_limit_method=late
+        toggle_fps_limit=Shift_L+F1
+        fps_limit=0
+        vsync=4
+        fps_color_change
+        fps_color=B22222,FDFD09,39F900
+        fps_value=30,60
+        output_folder=/home/fumoctl/.local/share/goverlay
+        log_duration=30
+        log_interval=100
+        toggle_logging=Shift_L+F2
+        blacklist=zenity,protonplus,lsfg-vk-ui,bazzar,gnome-calculator,pamac-manager,lact,ghb,bitwig-studio,ptyxis,yumex
+      '';
+    };
+
     # Materialize Nix-managed Proton builds into `~/.local/share/Steam/compatibilitytools.d`
     # as real directories containing symlinks into `/nix/store`:
     # - Steam, Bottles, `umu-run`, and `bottles-winetricks` all scan this path natively

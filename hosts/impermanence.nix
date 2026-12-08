@@ -112,7 +112,6 @@
         ".config/containers"
         ".config/Antigravity"
         ".config/antigravity"
-        ".config/MangoHud"
         ".config/AmneziaVPN.ORG"
         ".config/Podman Desktop"
         ".config/Windscribe"
