@@ -2,26 +2,54 @@
   description = "Ultix: Modular host-separated NixOS Stable configuration with Umbriel, Noctalia, and Impermanence";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    sops-nix.url = "github:Mic92/sops-nix";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
-    impermanence.url = "github:nix-community/impermanence";
-    disko.url = "github:nix-community/disko";
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
-    lsfg-vk.url = "github:Daaboulex/lsfg-vk-nix";
-    nix-alien.url = "github:thiagokokada/nix-alien";
-    windscribe-nix.url = "github:fumoctl/windscribe-nix";
-    portal-screen-mirror.url = "github:fumoctl/portal-screen-mirror";
-    rstream.url = "github:fumoctl/RStream-App/latest";
-    antigravity-nix.url = "github:jacopone/antigravity-nix";
+    lsfg-vk = {
+      url = "github:Daaboulex/lsfg-vk-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix-alien = {
+      url = "github:thiagokokada/nix-alien";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    windscribe-nix = {
+      url = "github:fumoctl/windscribe-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    portal-screen-mirror = {
+      url = "github:fumoctl/portal-screen-mirror";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    rstream = {
+      url = "github:fumoctl/RStream-App/latest";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    antigravity-nix = {
+      url = "github:jacopone/antigravity-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   nixConfig = {

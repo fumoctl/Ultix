@@ -153,6 +153,7 @@
 
         # Editors, agents, mail, gaming & toolchains
         ".vscode-oss"
+        ".vscode-oss-shared"
         ".duckdb"
         ".agents"
         ".steam"

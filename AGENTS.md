@@ -1,6 +1,6 @@
 # AGENTS.md — Ultix
 
-Architecture reference and invariants for Ultix — a modular **NixOS (`nixos-26.05`) flake** for `ultix-desktop` and `ultix-laptop` (`x86_64-linux`). Leaf values (packages, keybinds, widgets, MIME, themes) change often; read `.nix` files directly. Keep `AGENTS.md` `< 16000` B (`<user_rules>` cap: 16 KiB).
+Architecture reference and invariants for Ultix — a modular **NixOS (`nixos-26.11`) flake** for `ultix-desktop` and `ultix-laptop` (`x86_64-linux`). Leaf values (packages, keybinds, widgets, MIME, themes) change often; read `.nix` files directly. Keep `AGENTS.md` `< 16000` B (`<user_rules>` cap: 16 KiB).
 
 ## Default Agent Mode: Ponytail (Mandatory)
 
@@ -50,15 +50,15 @@ Ultix/
 
 | Host | Dir | Hardware | Kernel & Boot |
 | --- | --- | --- | --- |
-| **`ultix-desktop`** | `hosts/desktop/` | AMD Zen 4, AMD dGPU (`amdgpu`, `amdgpu.runpm=0`) | `linuxPackages_cachyos-lto-znver4` (`_latest` fallback), Limine |
-| **`ultix-laptop`** | `hosts/laptop/` | TUXEDO, AMD iGPU + NVIDIA open PRIME, `tuxedo-{drivers,rs}`, `captive-browser` (Brave) | `linuxPackages_cachyos-gcc`, Limine |
+| **`ultix-desktop`** | `hosts/desktop/` | AMD Zen 4, AMD dGPU (`amdgpu`, `amdgpu.runpm=0`) | `linuxPackages_latest`, Limine |
+| **`ultix-laptop`** | `hosts/laptop/` | TUXEDO, AMD iGPU + NVIDIA open PRIME, `tuxedo-{drivers,rs}`, `captive-browser` (Brave) | `linuxPackages_latest`, Limine |
 
 - **Single arch (`x86_64-linux`) & user (`fumoctl`)**: No `eachSystem`/`aarch64` conditionals unless asked. UID `1000`, group `fumoctl`, `linger = true`, `autoSubUidGidRange = true`; shared HM + `/persist`, host diffs gated in `hosts/{desktop,laptop}/*.nix`.
 
 ## 3. Inputs, Overlays & Nix Daemon Mechanics
 
 - **Unstable & HM `pkgs`**: `hosts/common.nix` overlays `inputs.nixpkgs-unstable` as `pkgs.unstable` (`allowUnfree = true`, `android_sdk.accept_license = true`); never re-import it or set `nixpkgs.*` in `home/*.nix` (`useGlobalPkgs = true`).
-- **`follows` & caches**: Only `home-manager` sets `nixpkgs.follows = "nixpkgs"`; others keep locked `nixpkgs` so `{noctalia,umbriel}.cachix.org`, `nyx-cache.chaotic.cx`, and Chaotic kernel/overlay pairs hit caches. Duplicate `substituters` (`flake.nix` `nixConfig` + `hosts/common.nix` `nix.settings`) are harmless — never `mkForce`.
+- **`follows` & caches**: Cached/coupled inputs (`chaotic`, `noctalia`, `umbriel`, `noctalia-greeter`) keep their locked `nixpkgs` so `{noctalia,umbriel}.cachix.org`, `nyx-cache.chaotic.cx`, and Chaotic kernel/overlay pairs hit caches; non-cached inputs (`home-manager`, `sops-nix`, `impermanence`, `disko`, `lsfg-vk`, `nix-alien`, `windscribe-nix`, `portal-screen-mirror`, `rstream`, `antigravity-nix`) follow `nixpkgs`. Duplicate `substituters` (`flake.nix` `nixConfig` + `hosts/common.nix` `nix.settings`) are harmless — never `mkForce`.
 - **Pruning (`nh`)**: `programs.nh` (`flake = "/home/fumoctl/Projects/Ultix"`, `clean.enable = true`) owns rebuilds + weekly GC; never set `nix.gc.automatic`. `limine.maxGenerations` bounds `/boot`.
 
 ## 4. Storage, Impermanence & Credential Invariants
@@ -75,7 +75,7 @@ Ultix/
 - **`{umbriel,noctalia}` & Greeter**: `programs.{umbriel,noctalia}.settings` + `noctalia-greeter.settings` serialize from Nix and run `{noctalia,umbriel} config validate` (custom Noctalia widgets also need `plugins.enabled`). `programs.umbriel.enable = true` wires `start-umbriel` → `umbriel.service` → `graphical-session.target` → HM `noctalia.service` (`noctalia.systemd.enable = true`); **never** put `"noctalia"` in `umbriel.settings.general.autostart` (no system unit). GUI edits write `~/.local/state/noctalia/settings.toml` (overrides `config.toml`); Greeter layers `/var/lib/noctalia-greeter/sync.toml` (`passwordless-sync-users = [ "fumoctl" ]`).
 - **Theme & avatar**: Keep `umbriel.settings.include.optional.files = [ "noctalia.toml" ]` exact so Noctalia writes `~/.config/umbriel/noctalia.toml` (not read-only `config.toml`). `$HOME` is `0700`, so `tmpfiles.rules` links 1:1 `dotfiles/.fumoctl.jpg` → `/var/lib/AccountsService/{icons,users}/fumoctl`.
 - **Portals (`hosts/desktop-env.nix`)**: `xdg.portal.config.umbriel` overrides `config.common` (`XDG_CURRENT_DESKTOP=Umbriel`). `portal-umbriel` only covers Screenshot/ScreenCast/InputCapture; **`default = [ "umbriel" "gtk" ]` must keep `"gtk"`** for `Settings` (GTK4 dark mode), with `{File,App}Chooser = "kde"`.
-- **KDE/Qt (no Plasma)**: `kdeXdgMenus` builds `umbriel-applications.menu` (`disallowedReferences = [ plasma-workspace ]`); `/etc/xdg/{kdeglobals,konsolerc}` (`/share/konsole` linked) sets defaults. `home/noctalia.nix` `mkForce`-merges `${config.home.profileDirectory}` + `/run/current-system/sw` in `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH` (+ `NIX_XDG_DESKTOP_PORTAL_DIR`) for KF6 KIO/thumbnail/archive plugins; `nixos-rebuild-sycoca` + `rebuildKdeSycoca` (`home/mime.nix`, `XDG_MENU_PREFIX="umbriel-"`) bypass `1970-01-01` mtimes.
+- **KDE/Qt (no Plasma)**: `kdeXdgMenus` builds `umbriel-applications.menu` (`disallowedReferences = [ plasma-workspace ]`); `/etc/xdg/{kdeglobals,konsolerc}` (`/share/konsole` linked) sets defaults. `home/noctalia.nix` `mkForce`-merges `${config.home.profileDirectory}` + `/run/current-system/sw` in `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH` for KF6 KIO/thumbnail/archive plugins; `nixos-rebuild-sycoca` + `rebuildKdeSycoca` (`home/mime.nix`, `XDG_MENU_PREFIX="umbriel-"`) bypass `1970-01-01` mtimes.
 - **Keyring & Flatpaks**: `greetd` PAM unlocks `gnome-keyring` (`components = [ "pkcs11" "secrets" ]`, `home/default.nix`); **never add `"ssh"`** (`gnupg.agent.enableSSHSupport = true` owns `SSH_AUTH_SOCK`). `nix-flatpak` (`home/flatpak.nix`) exposes `/nix/store` + GTK/icon dirs ro; Qt Flatpaks unset `QT_PLUGIN_PATH`, `LD_LIBRARY_PATH`, `QT_QPA_PLATFORM_PLUGIN_PATH`.
 
 ## 6. Gaming, Containers & Networking Subsystems

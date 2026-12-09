@@ -71,6 +71,8 @@
 
   # --- Bootloader & Kernel Sysctl ---
   boot = {
+    kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
+
     loader = {
       limine = {
         enable = lib.mkDefault true;
@@ -98,9 +100,7 @@
 
   # --- System Limits, Systemd & Security ---
   systemd.settings.Manager.DefaultLimitNOFILE = "1048576";
-  systemd.user.extraConfig = ''
-    DefaultLimitNOFILE=1048576
-  '';
+  systemd.user.settings.Manager.DefaultLimitNOFILE = "1048576";
   systemd.package = pkgs.systemd.override { withUserDb = false; };
   services.userdbd.enable = lib.mkForce false;
 

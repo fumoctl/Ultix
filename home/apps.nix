@@ -20,13 +20,14 @@
 
     # Productivity & daily desktop applications
     resources
-    unstable.discord
+    # shortcut: use stable 26.11 discord (1.0.168) until nixpkgs#596428 fixes 1.0.171 in unstable
+    discord
     onlyoffice-desktopeditors
     # Expose only the `soffice` CLI from LibreOffice (for headless conversions)
     # without installing its GUI `.desktop` launchers or MIME registrations.
     (runCommandLocal "soffice" { } ''
       mkdir -p "$out/bin"
-      ln -s "${libreoffice-fresh}/bin/soffice" "$out/bin/soffice"
+      ln -s "${libreoffice}/bin/soffice" "$out/bin/soffice"
     '')
     pandoc
     (unstable.mullvad-browser.override {

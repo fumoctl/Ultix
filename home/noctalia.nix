@@ -89,7 +89,6 @@ in
     {
       QT_PLUGIN_PATH = lib.mkForce (mkQtPaths "qtPluginPrefix");
       QML2_IMPORT_PATH = lib.mkForce (mkQtPaths "qtQmlPrefix");
-      NIX_XDG_DESKTOP_PORTAL_DIR = "/run/current-system/sw/share/xdg-desktop-portal/portals";
     };
 
   home.sessionVariables = {
@@ -312,6 +311,8 @@ in
         xwayland = true;
         show_cheatsheet = false;
         autostart = [
+          # shortcut: Umbriel focuses initial unnamed ws-1 before inserting named workspaces 1..9 (pushing ws-1 to 10), remove once fixed upstream
+          "${umbrielBin} msg workspace-switch 1"
           "discord --start-minimized"
           "steam -silent"
         ];

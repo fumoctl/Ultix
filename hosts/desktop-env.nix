@@ -98,7 +98,6 @@ in
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
     # BlackShark V2 Pro PS 2.4 (USB1532:1014) has a broken USB HW mixer curve
     # (volume only drops below ~5%). Software mixing fixes 0-100% scaling and
     # caps peak output at -19.1 dB (104.1 dB RTINGS max SPL -> ~85 dB SPL).

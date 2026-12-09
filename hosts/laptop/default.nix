@@ -23,10 +23,6 @@
 
   boot.loader.limine.secureBoot.enable = lib.mkDefault true;
 
-  # CachyOS 7.x GCC kernel (ships Namjae Jeon's `ntfs` driver and hits Chaotic
-  # cache for both `nvidia-open` and `tuxedo-drivers` 4.25+)
-  boot.kernelPackages = pkgs.linuxPackages_cachyos-gcc;
-
   # NVIDIA PRIME hybrid graphics
   boot.initrd.kernelModules = [ "amdgpu" ];
   services.xserver.videoDrivers = [
