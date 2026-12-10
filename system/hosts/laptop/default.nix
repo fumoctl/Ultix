@@ -6,9 +6,9 @@
 
 {
   imports = [
-    ../common.nix
-    ../containers.nix
-    ./containers.nix
+    ../../common.nix
+    ../../containers.nix
+    ./quadlets
     ./hardware-configuration.nix
     ./disko.nix
   ];

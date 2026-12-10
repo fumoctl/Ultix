@@ -4,6 +4,8 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -12,8 +14,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
-    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     impermanence = {
       url = "github:nix-community/impermanence";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -23,9 +23,6 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    noctalia.url = "github:noctalia-dev/noctalia/cachix";
-    umbriel.url = "github:noctalia-dev/umbriel/cachix";
-    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
     lsfg-vk = {
       url = "github:Daaboulex/lsfg-vk-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -50,6 +47,10 @@
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    noctalia.url = "github:noctalia-dev/noctalia/cachix";
+    umbriel.url = "github:noctalia-dev/umbriel/cachix";
+    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
+    quadlet-nix.url = "github:mirkolenz/quadlet-nix/v1";
   };
 
   nixConfig = {
@@ -96,8 +97,8 @@
     in
     {
       nixosConfigurations = {
-        ultix-desktop = mkHost ./hosts/desktop;
-        ultix-laptop = mkHost ./hosts/laptop;
+        ultix-desktop = mkHost ./system/hosts/desktop;
+        ultix-laptop = mkHost ./system/hosts/laptop;
       };
 
       checks.${system}.scripts =

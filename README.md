@@ -17,7 +17,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 ### 🎨 Theming & Styling
 - **Pure-Nix Desktop Customization**: Entirely declarative configuration in [`home/noctalia.nix`](home/noctalia.nix) for **Noctalia** and **Umbriel**, dynamically rendering synchronized palettes across Umbriel, GTK3/GTK4 (`adw-gtk3-dark`), Qt/KDE (`KColorScheme`), and Konsole.
-- **Display Manager**: **Noctalia Greeter** (`greetd`) configured in [`hosts/desktop-env.nix`](hosts/desktop-env.nix) with passwordless Noctalia appearance/wallpaper/monitor sync and AccountsService portrait integration.
+- **Display Manager**: **Noctalia Greeter** (`greetd`) configured in [`system/desktop-env.nix`](system/desktop-env.nix) with passwordless Noctalia appearance/wallpaper/monitor sync and AccountsService portrait integration.
 - **Bootloader**: Fast, lightweight **Limine** EFI bootloader (`sbctl` Secure Boot capable on both hosts).
 - **Typography & Cursors**: JetBrainsMono Nerd Font, Noto Sans/Serif CJK JP, IPA/Kochi Japanese fonts, Noto Color Emoji, and `Bibata-Modern-Ice` cursors.
 - **Integrated Toolkits**: Cohesive dark-mode theming across native Wayland apps, GTK/libadwaita, Qt5/Qt6 (`kde` platform theme), and Flatpak sandboxes.
@@ -36,7 +36,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 ### 🎮 Gaming
 - **Steam & Proton**: Configured with 32-bit graphics, Steam Remote Play & dedicated server firewall rules, Gamescope session support, and declaratively materialized Proton runners (`Proton-CachyOS`, `Proton-GE`).
-- **Umbriel-Aware Gamescope (`gs-run`)**: Custom launcher in [`hosts/gaming.nix`](hosts/gaming.nix) that auto-detects the focused Umbriel monitor's native resolution, refresh rate, HDR, and VRR state, with aspect clamping (`16:9`, `21:9`, `4:3`), FSR/pixel upscaling, Steam runtime isolation, and `wineserver` lifecycle tracking.
+- **Umbriel-Aware Gamescope (`gs-run`)**: Custom launcher in [`system/gaming.nix`](system/gaming.nix) that auto-detects the focused Umbriel monitor's native resolution, refresh rate, HDR, and VRR state, with aspect clamping (`16:9`, `21:9`, `4:3`), FSR/pixel upscaling, Steam runtime isolation, and `wineserver` lifecycle tracking.
 - **Bottles & Winetricks**: Custom multi-arch FHS `bottles-winetricks` helper alongside Bottles pre-wired with `gs-run` and `lsfg-vk`.
 - **Monitoring, GPU Control & Frame Generation**: MangoHud, Goverlay, GameMode, LACT daemon/GUI for AMDGPU tuning, and Lossless Scaling Vulkan layer (`lsfg-vk`).
 
@@ -47,7 +47,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 ### 💾 Ephemeral Storage & Virtualization
 - **Declarative Partitioning & Impermanence**: Automated GPT partitioning, LUKS2 encryption, and Btrfs subvolumes (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap` with a 32G swapfile) via **Disko**. An initrd systemd service wipes and recreates `@` (`/`) on every boot while system and user state are selectively persisted under `/persist`.
-- **Containers**: Coexisting rootful **Docker** and rootless **Podman** (with declarative `oci-containers`, including an `io_uring`-enabled PostgreSQL 18 service bounded via systemd cgroups) plus local Kubernetes tooling.
+- **Containers**: Coexisting rootful **Docker** and rootless **Podman** (with declarative `quadlet-nix` Quadlets, including an `io_uring`-enabled PostgreSQL 18 user service bounded via systemd cgroups) plus local Kubernetes tooling.
 - **Virtualization & Package Management**: QEMU/KVM via `libvirtd` (`virt-manager`, `swtpm` TPM emulation, `virtiofsd`, SPICE), Nix Flakes + `nh` automatic generation cleanup, Home Manager, declarative Flatpaks via `nix-flatpak` with daily auto-updates, and `nix-ld` + `nix-alien` for running unpatched dynamic binaries.
 
 ---
@@ -60,7 +60,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 1. **Boot into the NixOS Live USB**.
 2. **Verify target disk ID**:
-   Ensure the disk ID in [`hosts/desktop/disko.nix`](hosts/desktop/disko.nix) or [`hosts/laptop/disko.nix`](hosts/laptop/disko.nix) matches your target drive:
+   Ensure the disk ID in [`system/hosts/desktop/disko.nix`](system/hosts/desktop/disko.nix) or [`system/hosts/laptop/disko.nix`](system/hosts/laptop/disko.nix) matches your target drive:
    ```bash
    ls -l /dev/disk/by-id/
    ```
@@ -113,12 +113,12 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
    ```
    _(The `--no-filesystems` flag avoids hardcoding mounts and UUIDs since Disko manages storage.)_
 3. **Create the new host configuration**:
-   - Create `hosts/<host>/`:
+   - Create `system/hosts/<host>/`:
      - `hardware-configuration.nix` (paste the output from step 2).
      - `disko.nix` (specify the target `/dev/disk/by-id/...` and Btrfs subvolume layout, including `@persist`).
-     - `containers.nix` (host-specific OCI container definitions).
-     - `default.nix` (import `../common.nix`, `../containers.nix`, `./containers.nix`, `./hardware-configuration.nix`, and `./disko.nix`, and set `networking.hostName = "<hostname>";`).
-   - Register `<hostname> = mkHost ./hosts/<host>;` under `nixosConfigurations` in [`flake.nix`](flake.nix).
+     - `quadlets/default.nix` (host-specific Quadlet imports, one file per quadlet).
+     - `default.nix` (import `../../common.nix`, `../../containers.nix`, `./quadlets`, `./hardware-configuration.nix`, and `./disko.nix`, and set `networking.hostName = "<hostname>";`).
+   - Register `<hostname> = mkHost ./system/hosts/<host>;` under `nixosConfigurations` in [`flake.nix`](flake.nix).
 4. **Partition, seed credentials, and install**:
    ```bash
    sudo nix --extra-experimental-features "nix-command flakes" run github:nix-community/disko/latest -- --mode disko --flake .#<hostname>

@@ -294,7 +294,7 @@ in
   };
 
   # --- Umbriel Compositor ---
-  # `umbriel.service` (installed by `programs.umbriel.enable` in hosts/desktop-env.nix)
+  # `umbriel.service` (installed by `programs.umbriel.enable` in system/desktop-env.nix)
   # exports the Wayland session environment and activates `graphical-session.target`,
   # which starts `noctalia.service` automatically. Do NOT add `"noctalia"` to
   # `general.autostart` or a duplicate shell instance will spawn.
