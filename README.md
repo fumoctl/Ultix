@@ -9,7 +9,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 | Host | Description | CPU / Kernel | GPU | Boot |
 | :--- | :--- | :--- | :--- | :--- |
 | **`ultix-desktop`** | Main Workstation | AMD Ryzen 7600X (Zen 4) · CachyOS Zen 4 LTO | AMD Radeon | Limine |
-| **`ultix-laptop`** | TUXEDO Laptop | AMD Ryzen · XanMod | AMD Radeon + NVIDIA RTX (PRIME Offload) | Limine |
+| **`ultix-laptop`** | TUXEDO Laptop | AMD Ryzen · CachyOS GCC | AMD Radeon + NVIDIA RTX (PRIME Offload) | Limine |
 
 ---
 
@@ -24,7 +24,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 ### 🖥️ Desktop & Ergonomics
 - **Wayland Compositor & Shell**: **Umbriel** compositor paired with **Noctalia** bar, launcher, clipboard history, control center, OSDs, lockscreen, and automated wallpaper cycling.
-- **Window Management**: Dynamic `dwindle` and `scrolling` layouts with per-workspace toggling, persistent workspaces `1–9`, sloppy focus-follows-mouse, Kawase blur, and direct-scanout rules for fullscreen and `gamescope` games.
+- **Window Management**: Dynamic `dwindle` and `scrolling` layouts with per-workspace toggling, persistent workspaces `1–9`, sloppy focus-follows-mouse, Kawase blur, and unblurred opaque rules for fullscreen and `gamescope` games.
 - **Portals & File Management**: Hybrid XDG Desktop Portal routing (`umbriel` + `gtk` + `kde`) pairing Umbriel screencasting with **Dolphin** (`kio-extras`, `kio-fuse`, `kio-admin`, thumbnailers) and standalone KDE XDG menus without pulling Plasma into the system closure.
 - **Input Tuning**: `us` (`altgr-intl`) keyboard layout, flat mouse acceleration profile (1:1 tracking), and natural touchpad scrolling.
 

@@ -23,6 +23,15 @@
 
   boot.loader.limine.secureBoot.enable = lib.mkDefault true;
 
+  # CachyOS 7.x GCC kernel (ships Namjae Jeon's `ntfs` driver and hits Chaotic
+  # cache for both `nvidia-open` and `tuxedo-drivers` 4.25+)
+  boot.kernelPackages = pkgs.linuxPackages_cachyos-gcc;
+
+  # shortcut: DCN 3.5 eDP PSR (0x10) / Panel Replay (0x400) causes full-screen artifacts on Linux 7.3, remove once fixed upstream
+  boot.kernelParams = [
+    "amdgpu.dcdebugmask=0x410"
+  ];
+
   # NVIDIA PRIME hybrid graphics
   boot.initrd.kernelModules = [ "amdgpu" ];
   services.xserver.videoDrivers = [

@@ -365,6 +365,9 @@ in
       # Persistent workspaces 1..9 on every output (never pruned or renumbered when empty)
       workspace = map (n: { name = toString n; }) (lib.range 1 9);
 
+      # shortcut: KMS direct scanout of gamescope RADV buffers artifacts on Linux 7.3 / Mesa 26.3, re-enable once fixed upstream
+      output."DP-2".direct_scanout = false;
+
       appearance = {
         prefer_no_csd = true;
         border_width = 2;
@@ -393,7 +396,10 @@ in
       };
 
       window_rule = [
-        { blur = true; }
+        {
+          blur = true;
+          vrr = "fullscreen";
+        }
         {
           match.is_focused = false;
           opacity = 0.88;
@@ -458,12 +464,17 @@ in
         }
         # Keep gamescope (whose Wayland backend clears app_id to "") and native
         # Steam/Proton games opaque and unblurred so 5120x1440@200Hz frames are
-        # not composited through Kawase blur and can use direct scanout.
+        # not composited through Kawase blur.
         {
           match.app_id = "^(gamescope|steam_app_.*|)$";
           blur = false;
           shadow = false;
           opacity = 1.0;
+        }
+        # gs-run opens gamescope tiled/windowed by default, so enable VRR whenever focused
+        {
+          match.app_id = "^gamescope$";
+          vrr = "always";
         }
       ];
 
