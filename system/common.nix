@@ -84,18 +84,32 @@
       };
     };
 
-    kernelModules = [ "ntsync" ];
+    kernelModules = [
+      "ntsync"
+      "tcp_bbr"
+      "sch_cake"
+    ];
     # Prefer Namjae Jeon's in-kernel `ntfs` (NTFSPlus) driver over Paragon `ntfs3`
     blacklistedKernelModules = [ "ntfs3" ];
 
     kernel.sysctl = {
       "vm.max_map_count" = 2147483642;
+      "vm.watermark_boost_factor" = 0;
+      "vm.watermark_scale_factor" = 125;
+      "vm.page-cluster" = 0;
       "kernel.split_lock_mitigate" = 0;
       "fs.inotify.max_user_watches" = 524288;
       "fs.inotify.max_user_instances" = 8192;
+      "net.core.default_qdisc" = "cake";
+      "net.ipv4.tcp_congestion_control" = "bbr";
       "net.ipv4.ip_forward" = 1;
       "net.ipv6.conf.all.forwarding" = 1;
     };
+  };
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 25;
   };
 
   # --- System Limits, Systemd & Security ---
@@ -206,6 +220,7 @@
       "adm"
       "docker"
       "podman"
+      "gamemode"
     ];
     shell = pkgs.zsh;
     linger = true;

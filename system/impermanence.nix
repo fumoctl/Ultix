@@ -149,6 +149,9 @@
         ".cache/uv"
         ".cache/ms-playwright"
         ".cache/winetricks"
+        ".cache/mesa_shader_cache"
+        ".cache/mesa_shader_cache_sf"
+        ".cache/nvidia"
         ".var/app"
 
         # Editors, agents, mail, gaming & toolchains

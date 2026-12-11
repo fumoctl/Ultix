@@ -473,7 +473,7 @@ in
         }
         # gs-run opens gamescope tiled/windowed by default, so enable VRR whenever focused
         {
-          match.app_id = "^gamescope$";
+          match.app_id = "^(gamescope|)$";
           vrr = "always";
         }
       ];

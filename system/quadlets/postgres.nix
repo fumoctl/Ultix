@@ -4,6 +4,8 @@
   ...
 }:
 
+# Standalone Postgres for testing and stuff
+
 let
   # Extend Podman's default seccomp allowlist with the three io_uring syscalls
   # so PostgreSQL 18+ can use native Linux `io_method = io_uring` without

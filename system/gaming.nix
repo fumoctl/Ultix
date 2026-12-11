@@ -857,8 +857,39 @@ in
 
   hardware.steam-hardware.enable = true;
 
-  programs.gamemode.enable = true;
+  # Raise Mesa shader cache cap from 1G default so multiple games don't evict pipelines.
+  environment.sessionVariables.MESA_SHADER_CACHE_MAX_SIZE = "12G";
+
+  programs.gamemode = {
+    enable = true;
+    # Defer process niceness to ananicy-cpp so both daemons don't fight over nice levels.
+    enableRenice = false;
+    settings = {
+      general = {
+        ioprio = 0;
+        inhibit_screensaver = 1;
+      };
+      cpu.park_cores = "no";
+    };
+  };
+  # Keep capSysNice off: its ambient-cap wrapper fails inside Steam's bwrap sandbox
+  # (`failed to inherit capabilities: Operation not permitted`), and ananicy-cpp
+  # already gives gamescope nice -12 via LowLatency_RT.
   programs.gamescope.enable = true;
+
+  services.scx-loader = {
+    enable = true;
+    config = {
+      default_sched = "scx_lavd";
+      default_mode = "Auto";
+    };
+  };
+
+  services.ananicy = {
+    enable = true;
+    package = pkgs.ananicy-cpp;
+    rulesProvider = pkgs.ananicy-rules-cachyos;
+  };
 
   programs.steam = {
     enable = true;

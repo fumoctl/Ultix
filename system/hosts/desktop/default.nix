@@ -17,9 +17,10 @@
 
   boot.loader.limine.secureBoot.enable = lib.mkDefault true;
 
-  # AMD GPU hardware acceleration
+  # AMD GPU hardware acceleration & OverDrive (unlocks LACT voltage/power/clock tuning)
   boot.initrd.kernelModules = [ "amdgpu" ];
   services.xserver.videoDrivers = [ "modesetting" ];
+  hardware.amdgpu.overdrive.enable = true;
 
   # CachyOS kernel optimized for Zen 4 (Ryzen 7600X)
   boot.kernelPackages =

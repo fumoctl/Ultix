@@ -46,6 +46,7 @@
       enable = true;
       finegrained = true;
     };
+    dynamicBoost.enable = true;
     nvidiaSettings = true;
     prime = {
       offload = {
@@ -62,7 +63,11 @@
   # Default desktop apps to the AMD Radeon 890M iGPU so Vulkan initialization
   # (browsers, Electron, editors, Bottles UI, etc.) does not load nvidia_icd.json
   # and stall ~2.8s waking the suspended RTX 5070 out of D3cold.
-  environment.sessionVariables.VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json:/run/opengl-driver-32/share/vulkan/icd.d/radeon_icd.i686.json";
+  environment.sessionVariables = {
+    VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json:/run/opengl-driver-32/share/vulkan/icd.d/radeon_icd.i686.json";
+    __GL_SHADER_DISK_CACHE_SIZE = "10737418240";
+    __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = "1";
+  };
 
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "nvidia-offload" ''

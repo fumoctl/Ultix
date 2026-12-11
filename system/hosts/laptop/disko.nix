@@ -23,6 +23,10 @@
               content = {
                 type = "luks";
                 name = "crypted";
+                settings = {
+                  allowDiscards = true;
+                  bypassWorkqueues = true;
+                };
                 extraOpenArgs = [ ];
                 content = {
                   type = "btrfs";
@@ -39,7 +43,7 @@
                     "@persist" = {
                       mountpoint = "/persist";
                       mountOptions = [
-                        "compress=zstd"
+                        "compress=zstd:1"
                         "noatime"
                       ];
                     };
