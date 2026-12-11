@@ -19,7 +19,9 @@ let
   # when the session ends.
   #
   # THE FINALS/Deadlock/CS2/etc (keep game vsync on, mangohud fps limit = a bit below half screen refresh rate 200hz=96limit)
-  # gs-run --vrr --force-grab-cursor -- env MANGOHUD_CONFIG="read_cfg,no_display,fps_limit=96,fps_limit_method=early" LSFGVK_PROFILE="default" mangohud %command%
+  # gs-run --vrr --force-grab-cursor -- env MANGOHUD_CONFIG="read_cfg,no_display,fps_limit=96,fps_limit_method=early" LSFGVK_PROFILE="default" gamemoderun mangohud %command%
+  #
+  # gs-run --vrr --force-grab-cursor --16:9 --fsr --sharpness 8 --scale 0.75 -- env MANGOHUD_CONFIG="read_cfg,no_display,fps_limit=96,fps_limit_method=early" LSFGVK_PROFILE="default" gamemoderun mangohud %command%
   # add MESA_LOADER_DRIVER_OVERRIDE=zink inside gs-run if your game uses opengl to translate it to vulkan first so lsfg-vk works on it
   # show mangohud with Right Shift + F12
   #
