@@ -17,7 +17,6 @@ Agents here **MUST always activate and follow `ponytail` (`full` default)** unle
 Ultix/
 ├── flake.nix           # Inputs, caches, mkHost, checks.x86_64-linux.scripts
 ├── flake.lock          # Locked inputs (commit with flake.nix)
-├── npins/              # sources.json + default.nix: pinned plugin repos
 ├── .sops.yaml          # Post-quantum Age recipient rules
 ├── secrets/secrets.yaml # SOPS-encrypted user/API/SSH/PGP secrets
 ├── system/
@@ -38,7 +37,7 @@ Ultix/
 │   ├── apps.nix        # Apps, Antigravity MCP merge & npins plugins
 │   ├── flatpak.nix     # nix-flatpak remotes/apps, timer, overrides
 │   └── mime.nix        # xdg.mimeApps + KSycoca rebuild hook
-└── dotfiles/           # Avatar, wallpapers, fastfetch, local skills/
+└── dotfiles/           # Avatar, wallpapers, fastfetch, skills/, npins/
 ```
 
 ### How a Host Evaluates
@@ -90,16 +89,16 @@ Ultix/
 - **Age, keyless boot & PGP**: Post-quantum `mlkem768x25519` key at `/persist/sops/fumosops.key` (`0600`, `SOPS_AGE_KEY_FILE` in `home/secrets.nix`), `.sops.yaml`, `secrets/secrets.yaml`. `sops-nix` user unit sets `ConditionPathExists` on that key for keyless installs; `sops-import-pgp.service` imports PGP; `programs.git` (`home/shell.nix`) sets `signByDefault = true`.
 - **Workflows**: Edit with `sops secrets/secrets.yaml` (if `--decrypt -i`, re-encrypt and check `ENC[AES256_GCM,...]` in `git diff`); wire `sops.secrets.<name>` + `shell-secrets.sh`; re-key via `sops updatekeys secrets/secrets.yaml`.
 
-## 8. Antigravity MCP Servers & Skills (`home/apps.nix` + `npins/`)
+## 8. Antigravity MCP Servers & Skills (`home/apps.nix` + `dotfiles/npins/`)
 
 - **MCP (`antigravityMcpConfig`)**: Merges `declarativeMcp.mcpServers` into `0600` `~/.gemini/config/mcp_config.json` using `.nix-managed-mcp.json` (preserves UI/OAuth keys, prunes stale Nix keys, aborts on invalid JSON).
 - **`bunxMcp`**: `bunx --silent --ignore-scripts --minimum-release-age 604800 "$@"` on `pkgs.unstable.bun` (`>= 1.4.4`; `1.3.13` ignores cooldown) + `nodejs` (`#!/usr/bin/env node`); keep `--silent` (JSON-RPC stdout) and no `--` before `"$@"`. `@playwright/mcp` uses persisted `~/.cache/ms-playwright` + `libgbm` in `nix-ld`; `dbcode` runs `~/.vscode-oss/extensions/dbcode.dbcode-*`; `rivalsearch` uses Streamable HTTP.
-- **Skills & `npins`**: Local `<name>/SKILL.md` dirs live in `dotfiles/skills/` (`git add -N`, `.gemini/config/skills` `recursive = true`; non-skill subdirs fail checks). `npins/sources.json` (`npins {add github <owner> <repo>,update [name],remove <name>}`) loads via `(import ../npins) { }` / `pin { inherit pkgs; }`; `mkAntigravityPlugin` maps `{,.agents/}skills/*/SKILL.md`, root `SKILL.md`, or `commands/*.{md,toml}` to `~/.gemini/config/plugins/<name>/`, synthesizes `plugin.json`, fails on 0 skills, and runs `agy plugin validate --strict "$out"`.
+- **Skills & `npins`**: Local `<name>/SKILL.md` dirs live in `dotfiles/skills/` (`git add -N`, `.gemini/config/skills` `recursive = true`; non-skill subdirs fail checks). `dotfiles/npins/sources.json` (`npins -d dotfiles/npins {add github <owner> <repo>,update [name],remove <name>}`) loads via `(import ../dotfiles/npins) { }` / `pin { inherit pkgs; }`; `mkAntigravityPlugin` maps `{,.agents/}skills/*/SKILL.md`, root `SKILL.md`, or `commands/*.{md,toml}` to `~/.gemini/config/plugins/<name>/`, synthesizes `plugin.json`, fails on 0 skills, and runs `agy plugin validate --strict "$out"`.
 
 ## 9. Conventions & Placement Guide
 
-- **Placement**: Shared OS/boot/`nh`/tz: `system/common.nix` (`system/*.nix`); host HW/kernel/GPU/SB: `system/hosts/{desktop,laptop}/default.nix`; state: `system/impermanence.nix`; WM/bar/greeter/portals/Qt/GTK: `system/desktop-env.nix` + `home/noctalia.nix`; CLI/`nix-ld`/GPG: `system/packages.nix`; MCP/skills/plugins: `home/apps.nix`, `dotfiles/skills/`, `npins/`; apps/shell/Flatpaks/MIME: `home/{apps,shell,flatpak,mime}.nix`; Quadlets: `system/quadlets/` + `system/hosts/{desktop,laptop}/quadlets/`; secrets: `secrets/secrets.yaml` + `home/secrets.nix`; script tests: `flake.nix` (`checks.x86_64-linux.scripts`).
-- **Code, Tests & Git**: Run `nixfmt $(git ls-files '*.nix')`. Keep module args minimal (`inputs` via `{,extra}SpecialArgs`), use `lib.mkDefault`, `${pkgs.foo}/bin/foo` or `lib.getExe` (never `/run/current-system/sw/bin/...`), and `entryAfter [ "writeBoundary" ]` in `home.activation`. Add/update a test in `checks.x86_64-linux.scripts` for any new/modified script, `jq`/`sed`/`awk` pipeline, wrapper, or activation/systemd hook Nix eval/rebuilds could miss. Keep inline "why" comments, `stateVersion = "26.05"`, `git add -N` new files before eval, and short lowercase commits (no Conventional Commits/AI trailers; commit `flake.lock`/`npins/sources.json` with updates).
+- **Placement**: Shared OS/boot/`nh`/tz: `system/common.nix` (`system/*.nix`); host HW/kernel/GPU/SB: `system/hosts/{desktop,laptop}/default.nix`; state: `system/impermanence.nix`; WM/bar/greeter/portals/Qt/GTK: `system/desktop-env.nix` + `home/noctalia.nix`; CLI/`nix-ld`/GPG: `system/packages.nix`; MCP/skills/plugins: `home/apps.nix`, `dotfiles/{skills,npins}/`; apps/shell/Flatpaks/MIME: `home/{apps,shell,flatpak,mime}.nix`; Quadlets: `system/quadlets/` + `system/hosts/{desktop,laptop}/quadlets/`; secrets: `secrets/secrets.yaml` + `home/secrets.nix`; script tests: `flake.nix` (`checks.x86_64-linux.scripts`).
+- **Code, Tests & Git**: Run `nixfmt $(git ls-files '*.nix')`. Keep module args minimal (`inputs` via `{,extra}SpecialArgs`), use `lib.mkDefault`, `${pkgs.foo}/bin/foo` or `lib.getExe` (never `/run/current-system/sw/bin/...`), and `entryAfter [ "writeBoundary" ]` in `home.activation`. Add/update a test in `checks.x86_64-linux.scripts` for any new/modified script, `jq`/`sed`/`awk` pipeline, wrapper, or activation/systemd hook Nix eval/rebuilds could miss. Keep inline "why" comments, `stateVersion = "26.05"`, `git add -N` new files before eval, and short lowercase commits (no Conventional Commits/AI trailers; commit `flake.lock`/`dotfiles/npins/sources.json` with updates).
 
 ## 10. Verification Checklist
 
