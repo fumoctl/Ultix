@@ -62,8 +62,9 @@
 
   # Antigravity global skills & portable npins-backed plugins.
   # - Drop hand-written skill folders (with SKILL.md) into `dotfiles/skills/`.
-  # - Add/update/remove external GitHub skill or plugin repos with `npins`:
-  #     `npins -d dotfiles/npins add github <owner> <repo>` | `npins -d dotfiles/npins update` | `npins -d dotfiles/npins remove <name>`
+  # - Add/update/remove external GitHub skill or plugin repos with `npins`
+  #   (`.envrc` sets `NPINS_DIRECTORY` to `dotfiles/npins`):
+  #     `npins add github <owner> <repo>` | `npins update` | `npins remove <name>`
   #   Each pin in `dotfiles/npins/sources.json` is converted automatically into a validated
   #   Antigravity plugin (`skills/*/SKILL.md`, root `SKILL.md`, or `commands/*.{md,toml}`)
   #   under `~/.gemini/config/plugins/<name>/` while leaving `plugins/` writable.
