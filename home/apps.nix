@@ -20,8 +20,7 @@
 
     # Productivity & daily desktop applications
     resources
-    # shortcut: use stable 26.11 discord (1.0.168) until nixpkgs#596428 fixes 1.0.171 in unstable
-    discord
+    unstable.discord
     onlyoffice-desktopeditors
     # Expose only the `soffice` CLI from LibreOffice (for headless conversions)
     # without installing its GUI `.desktop` launchers or MIME registrations.

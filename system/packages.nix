@@ -139,6 +139,7 @@
     zip
     unzip
     sshfs
+    rclone
     wget
     curl
     tree

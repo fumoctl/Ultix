@@ -116,6 +116,7 @@
         ".config/Podman Desktop"
         ".config/Windscribe"
         ".config/onlyoffice"
+        ".config/rclone"
 
         # Application data & state (~/.local)
         ".local/share/Steam"
