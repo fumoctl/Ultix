@@ -115,9 +115,14 @@
   };
   systemd.services.power-profiles-daemon.after = [ "tailord.service" ];
 
+  # Immediate lid-close hibernate even on AC, external displays, or right after boot/resume
   services.logind.settings.Login = {
-    HandleLidSwitch = "suspend-then-hibernate";
-    HandleSuspendKey = "suspend-then-hibernate";
+    HandleLidSwitch = "hibernate";
+    HandleLidSwitchExternalPower = "hibernate";
+    HandleLidSwitchDocked = "hibernate";
+    HoldoffTimeoutSec = 0;
+    HandlePowerKey = "ignore";
+    HandleSuspendKey = "hibernate";
   };
   systemd.sleep.settings.Sleep.HibernateDelaySec = "30s";
 
