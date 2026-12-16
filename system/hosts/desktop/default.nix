@@ -33,9 +33,8 @@
     "amdgpu.runpm=0"
   ];
 
-  systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "30s";
 
-  # Longer desktop inactivity timers: lock 15m -> screen off 20m -> suspend 30m (+ hibernate after 2h asleep)
   home-manager.users.fumoctl.programs.noctalia.settings.idle = {
     behavior_order = [
       "lock"
