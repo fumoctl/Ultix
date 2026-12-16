@@ -264,6 +264,14 @@
               ''shopt -s nullglob; bins=("$HOME"/.vscode-oss/extensions/dbcode.dbcode-*/out/cli/dbcode); if [ "''${#bins[@]}" -eq 0 ]; then echo "dbcode VSCodium extension not installed" >&2; exit 1; fi; exec ${lib.getExe pkgs.nodejs} "$(printf '%s\n' "''${bins[@]}" | ${pkgs.coreutils}/bin/sort -V | ${pkgs.coreutils}/bin/tail -n1)" mcp''
             ];
           };
+          developer-knowledge = {
+            serverUrl = "https://developerknowledge.googleapis.com/mcp";
+            authProviderType = "google_credentials";
+          };
+          gcloud = {
+            serverUrl = "https://cloudcli.googleapis.com/mcp";
+            authProviderType = "google_credentials";
+          };
           playwright = {
             command = lib.getExe bunxMcp;
             args = [
@@ -284,6 +292,21 @@
           };
           sidemu = {
             serverUrl = "http://127.0.0.1:45821/mcp";
+          };
+          # Sliplane's `sliplane-mcp` OAuth client only allowlists loopback `/callback` URIs
+          # (rejecting `https://antigravity.google/oauth-callback`), so bridge via `mcp-remote`.
+          sliplane = {
+            command = lib.getExe bunxMcp;
+            args = [
+              "mcp-remote@latest"
+              "https://mcp.sliplane.io"
+              "--callback-path"
+              "/callback"
+              "--static-oauth-client-info"
+              (builtins.toJSON { client_id = "sliplane-mcp"; })
+              "--static-oauth-client-metadata"
+              (builtins.toJSON { scope = "full"; })
+            ];
           };
         };
       };

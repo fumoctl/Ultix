@@ -349,6 +349,10 @@
               and (.mcpServers.rivalsearch.serverUrl | type == "string" and length > 0)
               and (.mcpServers.rivalsearch | has("command") | not)
               and (.mcpServers.rivalsearch | has("args") | not)
+              and .mcpServers."developer-knowledge".authProviderType == "google_credentials"
+              and .mcpServers.gcloud.authProviderType == "google_credentials"
+              and (.mcpServers.sliplane.args | index("mcp-remote@latest") != null)
+              and (.mcpServers.sliplane.args | index("/callback") != null)
             ' "$mcpCfg" >/dev/null
 
             printf '{malformed\n' > "$mcpCfg"

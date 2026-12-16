@@ -183,6 +183,10 @@
           mode = "0700";
         }
         {
+          directory = ".mcp-auth";
+          mode = "0700";
+        }
+        {
           directory = ".ssh";
           mode = "0700";
         }

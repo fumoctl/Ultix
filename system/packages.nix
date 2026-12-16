@@ -123,6 +123,7 @@
     inputs.nix-alien.packages.${pkgs.stdenv.hostPlatform.system}.nix-alien
     neovim
     git
+    google-cloud-sdk
     meld
     distrobox
     python3

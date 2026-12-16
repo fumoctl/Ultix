@@ -6,9 +6,9 @@ Architecture reference and invariants for Ultix — a modular **NixOS (`nixos-26
 
 Agents here **MUST always activate and follow `ponytail` (`full` default)** unless the user asks for `lite`, `ultra`, or opts out (`"stop ponytail"` / `"normal mode"`):
 
-- **Before coding**: Read `~/.gemini/config/plugins/ponytail/skills/ponytail/SKILL.md` (if absent, fetch `https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md` or fall back to these inline rules offline).
+- **Before coding**: Read `~/.gemini/config/plugins/ponytail/skills/ponytail/SKILL.md` (or fetch `https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md`, falling back to these rules offline).
 - **Smallest complete change**: Shortest clear diff solving the whole task. Reuse repo/NixOS patterns; zero unrequested abstractions, wrappers, options, or "for later" code; update callers, checks, and docs; never cut security, validation, or data-loss guards.
-- **Mandatory runtime/script tests**: **Any new/modified procedural code Nix eval/rebuilds could miss (Bash/Python scripts, `jq`/`sed`/`awk` pipelines, activation hooks, systemd script blocks, CLI wrappers) MUST have an automated test in `checks.x86_64-linux.scripts` (`flake.nix`)** and pass `nix build --no-link .#checks.x86_64-linux.scripts`.
+- **Mandatory runtime/script tests**: **Any new/modified procedural code Nix eval/rebuilds could miss (Bash/Python scripts, `jq`/`sed`/`awk` pipelines, activation hooks, systemd scripts, CLI wrappers) MUST have a test in `checks.x86_64-linux.scripts` (`flake.nix`)** and pass `nix build --no-link .#checks.x86_64-linux.scripts`.
 - **Shortcuts & closeout**: Mark known-limit shortcuts `# shortcut: <limit>, <when to upgrade>`, and **end replies with 1–2 lines naming what was skipped/not checked and any risk**.
 
 ## 1. Repository Layout & Module Graph
@@ -92,7 +92,7 @@ Ultix/
 ## 8. Antigravity MCP Servers & Skills (`home/apps.nix` + `dotfiles/npins/`)
 
 - **MCP (`antigravityMcpConfig`)**: Merges `declarativeMcp.mcpServers` into `0600` `~/.gemini/config/mcp_config.json` using `.nix-managed-mcp.json` (preserves UI/OAuth keys, prunes stale Nix keys, aborts on invalid JSON).
-- **`bunxMcp`**: `bunx --silent --ignore-scripts --minimum-release-age 604800 "$@"` on `pkgs.unstable.bun` (`>= 1.4.4`; `1.3.13` ignores cooldown) + `nodejs` (`#!/usr/bin/env node`); keep `--silent` (JSON-RPC stdout) and no `--` before `"$@"`. `@playwright/mcp` uses persisted `~/.cache/ms-playwright` + `libgbm` in `nix-ld`; `dbcode` runs `~/.vscode-oss/extensions/dbcode.dbcode-*`; `rivalsearch` uses Streamable HTTP.
+- **`bunxMcp`**: `bunx --silent --ignore-scripts --minimum-release-age 604800 "$@"` on `pkgs.unstable.bun` (`>= 1.4.4`; `1.3.13` ignores cooldown) + `nodejs` (`#!/usr/bin/env node`); keep `--silent` (JSON-RPC stdout) and no `--` before `"$@"`. Persisted state: `~/.cache/ms-playwright` + `libgbm` (`@playwright/mcp`), `0700` `~/.mcp-auth` (`mcp-remote`), `~/.config/gcloud` (`google_credentials`), `~/.vscode-oss/extensions/dbcode.dbcode-*` (`dbcode`).
 - **Skills & `npins`**: Local `<name>/SKILL.md` dirs live in `dotfiles/skills/` (`git add -N`, `.gemini/config/skills` `recursive = true`; non-skill subdirs fail checks). `dotfiles/npins/sources.json` (`.envrc` `NPINS_DIRECTORY`, `npins {add github <owner> <repo>,update [name],remove <name>}`) loads via `(import ../dotfiles/npins) { }` / `pin { inherit pkgs; }`; `mkAntigravityPlugin` maps `{,.agents/}skills/*/SKILL.md`, root `SKILL.md`, or `commands/*.{md,toml}` to `~/.gemini/config/plugins/<name>/`, synthesizes `plugin.json`, fails on 0 skills, and runs `agy plugin validate --strict "$out"`.
 
 ## 9. Conventions & Placement Guide
