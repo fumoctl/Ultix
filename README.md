@@ -46,7 +46,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 - **Network Privacy & Firewall**: NetworkManager configured with MAC address randomization (`stable-temporary` for Wi-Fi/Ethernet and random Wi-Fi scan MACs), IPv6 privacy extensions (`ip6-privacy = 2`), `nftables` firewall, **Windscribe** VPN integration, and `captive-browser` on `ultix-laptop`.
 
 ### 💾 Ephemeral Storage & Virtualization
-- **Declarative Partitioning & Impermanence**: Automated GPT partitioning, LUKS2 encryption, and Btrfs subvolumes (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap` with a 32G swapfile) via **Disko**. An initrd systemd service wipes and recreates `@` (`/`) on every boot while system and user state are selectively persisted under `/persist`.
+- **Declarative Partitioning & Impermanence**: Automated GPT partitioning, LUKS2 encryption, and Btrfs subvolumes (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap`) via **Disko**, paired with a declaratively sized Btrfs swapfile (`/.swapvol/swapfile`). An initrd systemd service wipes and recreates `@` (`/`) on every boot while system and user state are selectively persisted under `/persist`.
 - **Containers**: Coexisting rootful **Docker** and rootless **Podman** (with declarative `quadlet-nix` Quadlets, including an `io_uring`-enabled PostgreSQL 18 user service bounded via systemd cgroups) plus local Kubernetes tooling.
 - **Virtualization & Package Management**: QEMU/KVM via `libvirtd` (`virt-manager`, `swtpm` TPM emulation, `virtiofsd`, SPICE), Nix Flakes + `nh` automatic generation cleanup, Home Manager, declarative Flatpaks via `nix-flatpak` with daily auto-updates, and `nix-ld` + `nix-alien` for running unpatched dynamic binaries.
 
@@ -91,6 +91,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 
 6. **Install NixOS**:
    ```bash
+   sudo btrfs filesystem mkswapfile --size 32G /mnt/.swapvol/swapfile
    sudo swapon /mnt/.swapvol/swapfile
    sudo mkdir -p /mnt/var/tmp/nix-build
    sudo TMPDIR=/mnt/var/tmp/nix-build nixos-install --flake github:fumoctl/Ultix#<hostname>
@@ -127,6 +128,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
    nix-shell -p mkpasswd --run 'mkpasswd -m sha-512' | sudo tee /mnt/persist/passwords/fumoctl
    sudo chmod 600 /mnt/persist/passwords/fumoctl
 
+   sudo btrfs filesystem mkswapfile --size 32G /mnt/.swapvol/swapfile
    sudo swapon /mnt/.swapvol/swapfile
    sudo mkdir -p /mnt/var/tmp/nix-build
    sudo TMPDIR=/mnt/var/tmp/nix-build nixos-install --flake .#<hostname>

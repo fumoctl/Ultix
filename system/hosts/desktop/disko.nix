@@ -1,4 +1,13 @@
 {
+  # Managed via NixOS `swapDevices` (`mkswap-*.service`) instead of Disko's
+  # install-only `swap.swapfile` so size changes apply without reinstalling.
+  swapDevices = [
+    {
+      device = "/.swapvol/swapfile";
+      size = 32 * 1024; # MiB
+    }
+  ];
+
   disko.devices = {
     disk = {
       main = {
@@ -78,7 +87,6 @@
                         "noatime"
                         "nodatacow"
                       ];
-                      swap.swapfile.size = "32G";
                     };
                   };
                 };

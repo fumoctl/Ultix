@@ -63,7 +63,7 @@ Ultix/
 
 ## 4. Storage, Impermanence & Credential Invariants
 
-- **Disko & `hardware-configuration.nix`**: `system/hosts/<dir>/disko.nix` defines GPT → LUKS2 (`crypted`) → Btrfs (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap` + 32G `/.swapvol/swapfile`) on `/dev/disk/by-partlabel/disk-main-*`; `hardware-configuration.nix` has **only kernel modules and zero `fileSystems`/`swapDevices`**.
+- **Disko & `hardware-configuration.nix`**: `system/hosts/<dir>/disko.nix` defines GPT → LUKS2 (`crypted`) → Btrfs (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap`) + `swapDevices` (`/.swapvol/swapfile`, `size` in MiB) on `/dev/disk/by-partlabel/disk-main-*`; `hardware-configuration.nix` has **only kernel modules and zero `fileSystems`/`swapDevices`**.
 - **Ephemeral `/` wipe (`system/impermanence.nix`)**: `/{persist,nix,var/log}` set `neededForBoot = true`. Initrd `impermanence-clean-root` (`requires`/`after = [ "dev-mapper-crypted.device" ]`, `before = [ "sysroot.mount" ]`) mounts `subvolid=5`, clears `ro` on `@`/`@/*`, runs `btrfs subvolume delete -R /btrfs_tmp/@`, and recreates `@`. **Unlisted `/` or `$HOME` state wipes every reboot** — register it in `system/impermanence.nix`.
 - **Mutable files & credentials**:
   1. **KDE `QSaveFile` (`*rc`, `*staterc`)**: Atomic renames break bind-mounts/dangling symlinks — use `{ file = "..."; method = "symlink"; }` + `tmpfiles.rules` pre-creating `/persist/home/fumoctl/...`.
