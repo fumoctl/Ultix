@@ -147,6 +147,44 @@ in
         umbriel_overview_close_on_launch_enabled = true;
         umbriel_audio_provider_enabled = true;
         greeter_sync.auto_sync = true;
+
+        session = {
+          grid = true;
+          grid_columns = 3;
+          # Route all Noctalia suspend triggers (session menu, lockscreen, IPC,
+          # and idle `lock_and_suspend`) through systemd `suspend-then-hibernate`.
+          power.suspend = "systemctl suspend-then-hibernate";
+          actions = [
+            {
+              action = "lock";
+              shortcut = "1";
+            }
+            {
+              action = "logout";
+              shortcut = "2";
+            }
+            {
+              action = "lock_and_suspend";
+              shortcut = "3";
+            }
+            {
+              action = "command";
+              label = "Hibernate";
+              glyph = "hibernate";
+              command = "systemctl hibernate";
+              shortcut = "4";
+            }
+            {
+              action = "reboot";
+              shortcut = "5";
+            }
+            {
+              action = "shutdown";
+              shortcut = "6";
+              variant = "destructive";
+            }
+          ];
+        };
       };
 
       location.auto_locate = true;

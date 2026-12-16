@@ -119,5 +119,31 @@
     HandleLidSwitch = "suspend-then-hibernate";
     HandleSuspendKey = "suspend-then-hibernate";
   };
-  systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "1h";
+
+  # Shorter laptop inactivity timers: lock 5m -> screen off 6m -> suspend 10m (+ hibernate after 1h asleep)
+  home-manager.users.fumoctl.programs.noctalia.settings.idle = {
+    behavior_order = [
+      "lock"
+      "screen-off"
+      "lock-and-suspend"
+    ];
+    behavior = {
+      lock = {
+        enabled = true;
+        action = "lock";
+        timeout = 300;
+      };
+      screen-off = {
+        enabled = true;
+        action = "screen_off";
+        timeout = 360;
+      };
+      lock-and-suspend = {
+        enabled = true;
+        action = "lock_and_suspend";
+        timeout = 600;
+      };
+    };
+  };
 }
