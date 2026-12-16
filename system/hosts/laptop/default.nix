@@ -23,9 +23,19 @@
 
   boot.loader.limine.secureBoot.enable = lib.mkDefault true;
 
-  # CachyOS 7.x GCC kernel (ships Namjae Jeon's `ntfs` driver and hits Chaotic
-  # cache for both `nvidia-open` and `tuxedo-drivers` 4.25+)
-  boot.kernelPackages = pkgs.linuxPackages_cachyos-gcc;
+  # CachyOS Zen 4 LTO kernel (Zen 5 Ryzen AI 9 compatible; override native
+  # pahole/bash on tuxedo-drivers so pkgsLLVM doesn't rebuild pahole's closure)
+  boot.kernelPackages =
+    if pkgs ? linuxPackages_cachyos-lto-znver4 then
+      pkgs.linuxPackages_cachyos-lto-znver4.extend (
+        _final: prev: {
+          tuxedo-drivers = prev.tuxedo-drivers.override {
+            inherit (pkgs) bash pahole;
+          };
+        }
+      )
+    else
+      pkgs.linuxPackages_latest;
 
   # shortcut: DCN 3.5 eDP PSR (0x10) / Panel Replay (0x400) causes full-screen artifacts on Linux 7.3, remove once fixed upstream
   boot.kernelParams = [
