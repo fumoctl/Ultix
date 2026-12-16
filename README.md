@@ -32,7 +32,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 - **Optimized Kernels**: CachyOS Zen 4 LTO kernel (`linuxPackages_cachyos-lto-znver4`) from **Chaotic-Nyx** across both `ultix-desktop` (Zen 4) and `ultix-laptop` (Zen 5).
 - **Wine Synchronization**: `ntsync` kernel module enabled for low-overhead Wine/Proton thread synchronization.
 - **System Tuning**: `vm.max_map_count = 2147483642` (SteamOS default), raised `inotify` watch/instance limits, and `1048576` `nofile` limits across PAM and systemd.
-- **Laptop & Hybrid Graphics**: TUXEDO hardware support (`tuxedo-drivers`, `tuxedo-rs`, `tailor-gui`) and open NVIDIA kernel modules with fine-grained power management and PRIME offload (`nvidia-offload`) on `ultix-laptop`.
+- **Laptop & Hybrid Graphics**: TUXEDO hardware support (`tuxedo-drivers`, `tuxedo-rs`, `tailor-gui`) and CachyOS-pinned open NVIDIA kernel modules (`nvidiaPackages.cachyos`) with fine-grained power management and PRIME offload (`nvidia-offload`) on `ultix-laptop`.
 
 ### 🎮 Gaming
 - **Steam & Proton**: Configured with 32-bit graphics, Steam Remote Play & dedicated server firewall rules, Gamescope session support, and declaratively materialized Proton runners (`Proton-CachyOS`, `Proton-GE`).

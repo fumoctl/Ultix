@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -50,6 +51,9 @@
   ];
 
   hardware.nvidia = {
+    package =
+      config.boot.kernelPackages.nvidiaPackages.cachyos
+        or config.boot.kernelPackages.nvidiaPackages.stable;
     modesetting.enable = true;
     open = true;
     powerManagement = {
