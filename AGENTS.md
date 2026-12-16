@@ -6,9 +6,9 @@ Architecture reference and invariants for Ultix — a modular **NixOS (`nixos-26
 
 Agents here **MUST always activate and follow `ponytail` (`full` default)** unless the user asks for `lite`, `ultra`, or opts out (`"stop ponytail"` / `"normal mode"`):
 
-- **Before coding**: Read `~/.gemini/config/plugins/ponytail/skills/ponytail/SKILL.md`; if absent locally (e.g. another machine/setup), fetch/read `https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md`, falling back to these inline rules if offline.
-- **Smallest complete change**: Solve the whole task with the shortest clear diff. Reuse repo/NixOS patterns; zero unrequested abstractions, wrappers, options, or "for later" code; update affected callers, checks, and docs; never cut security, validation, or data-loss guards.
-- **Mandatory runtime/script tests**: **Any new or modified runtime/procedural code that has even a remote chance of not being caught by Nix evaluation or rebuilds (Bash/Python scripts, `jq`/`sed`/`awk` pipelines, activation hooks, systemd script blocks, CLI wrappers) MUST include an automated test in `checks.x86_64-linux.scripts` (`flake.nix`)** and pass `nix build --no-link .#checks.x86_64-linux.scripts` before completion.
+- **Before coding**: Read `~/.gemini/config/plugins/ponytail/skills/ponytail/SKILL.md` (if absent, fetch `https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md` or fall back to these inline rules offline).
+- **Smallest complete change**: Shortest clear diff solving the whole task. Reuse repo/NixOS patterns; zero unrequested abstractions, wrappers, options, or "for later" code; update callers, checks, and docs; never cut security, validation, or data-loss guards.
+- **Mandatory runtime/script tests**: **Any new/modified procedural code Nix eval/rebuilds could miss (Bash/Python scripts, `jq`/`sed`/`awk` pipelines, activation hooks, systemd script blocks, CLI wrappers) MUST have an automated test in `checks.x86_64-linux.scripts` (`flake.nix`)** and pass `nix build --no-link .#checks.x86_64-linux.scripts`.
 - **Shortcuts & closeout**: Mark known-limit shortcuts `# shortcut: <limit>, <when to upgrade>`, and **end replies with 1–2 lines naming what was skipped/not checked and any risk**.
 
 ## 1. Repository Layout & Module Graph
@@ -64,7 +64,7 @@ Ultix/
 ## 4. Storage, Impermanence & Credential Invariants
 
 - **Disko & `hardware-configuration.nix`**: `system/hosts/<dir>/disko.nix` defines GPT → LUKS2 (`crypted`) → Btrfs (`@`, `@persist`, `@nix`, `@log`, `@snapshots`, `@swap`) + `swapDevices` (`/.swapvol/swapfile`, `size` in MiB) on `/dev/disk/by-partlabel/disk-main-*`; `hardware-configuration.nix` has **only kernel modules and zero `fileSystems`/`swapDevices`**.
-- **Ephemeral `/` wipe (`system/impermanence.nix`)**: `/{persist,nix,var/log}` set `neededForBoot = true`. Initrd `impermanence-clean-root` (`requires`/`after = [ "dev-mapper-crypted.device" ]`, `before = [ "sysroot.mount" ]`) mounts `subvolid=5`, clears `ro` on `@`/`@/*`, runs `btrfs subvolume delete -R /btrfs_tmp/@`, and recreates `@`. **Unlisted `/` or `$HOME` state wipes every reboot** — register it in `system/impermanence.nix`.
+- **Ephemeral `/` wipe & hibernation (`system/impermanence.nix`)**: `/{persist,nix,var/log}` set `neededForBoot = true`. Initrd `impermanence-clean-root` (`requires = [ "dev-mapper-crypted.device" ]`, `after = [ "dev-mapper-crypted.device" "systemd-hibernate-resume.service" ]`, `before = [ "sysroot.mount" ]`) mounts `subvolid=5`, clears `ro` on `@`/`@/*`, deletes `@`, and recreates `@` (keep `boot.resumeDevice` unset so EFI `HibernateLocation` carries the dynamic Btrfs swapfile offset). **Unlisted `/` or `$HOME` state wipes every reboot** — register it in `system/impermanence.nix`.
 - **Mutable files & credentials**:
   1. **KDE `QSaveFile` (`*rc`, `*staterc`)**: Atomic renames break bind-mounts/dangling symlinks — use `{ file = "..."; method = "symlink"; }` + `tmpfiles.rules` pre-creating `/persist/home/fumoctl/...`.
   2. **`0600` / mutable JSON**: Store symlinks are `0444`; materialize/merge real `0600` files in `home.activation` (`entryAfter [ "writeBoundary" "linkGeneration" ]`), e.g. `sshConfig` (`~/.ssh/config`, `home/shell.nix`) and `antigravityMcpConfig` (`home/apps.nix`).

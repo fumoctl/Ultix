@@ -16,11 +16,17 @@
     util-linux
   ];
 
+  # Order after `systemd-hibernate-resume.service` (and leave `boot.resumeDevice`
+  # unset so systemd's `HibernateLocation` EFI variable supplies the dynamic Btrfs
+  # swapfile offset) so resume enters the frozen kernel before `@` is wiped.
   boot.initrd.systemd.services.impermanence-clean-root = {
     description = "Recreate the ephemeral Btrfs root subvolume";
     wantedBy = [ "initrd.target" ];
     requires = [ "dev-mapper-crypted.device" ];
-    after = [ "dev-mapper-crypted.device" ];
+    after = [
+      "dev-mapper-crypted.device"
+      "systemd-hibernate-resume.service"
+    ];
     before = [ "sysroot.mount" ];
     unitConfig.DefaultDependencies = "no";
     serviceConfig.Type = "oneshot";

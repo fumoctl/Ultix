@@ -114,4 +114,10 @@
     LimitCORE = 0;
   };
   systemd.services.power-profiles-daemon.after = [ "tailord.service" ];
+
+  services.logind.settings.Login = {
+    HandleLidSwitch = "suspend-then-hibernate";
+    HandleSuspendKey = "suspend-then-hibernate";
+  };
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
 }
