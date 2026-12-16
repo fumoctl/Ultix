@@ -62,6 +62,15 @@
     };
   };
 
+  # Browser-level DoH enables TLS Encrypted Client Hello (ECH) in Brave/Chromium
+  programs.chromium = {
+    enable = true;
+    extraOpts = {
+      DnsOverHttpsMode = "secure";
+      DnsOverHttpsTemplates = "https://dns.adguard-dns.com/dns-query https://dns.quad9.net/dns-query https://base.dns.mullvad.net/dns-query";
+    };
+  };
+
   programs.windscribe = {
     enable = true;
     users = [ "fumoctl" ];
