@@ -33,7 +33,7 @@ Ultix/
 │   ├── default.nix     # HM entry, identity, gnome-keyring
 │   ├── secrets.nix     # sops-nix secrets, shell env, PGP import
 │   ├── noctalia.nix    # {noctalia,umbriel}.settings, GTK/Qt/cursor
-│   ├── shell.nix       # Zsh, Git signing, 0600 ~/.ssh/config, Konsole
+│   ├── shell.nix       # Bash, Git signing, 0600 ~/.ssh/config, Konsole
 │   ├── apps.nix        # Apps, Antigravity MCP merge & npins plugins
 │   ├── flatpak.nix     # nix-flatpak remotes/apps, timer, overrides
 │   └── mime.nix        # xdg.mimeApps + KSycoca rebuild hook

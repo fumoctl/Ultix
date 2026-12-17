@@ -21,6 +21,26 @@
         "type": "github"
       }
     },
+    "bash-autosuggest": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797475757,
+        "narHash": "sha256-tuy6274ApfkxGIh0L2NLBzio+p3hBZaKFS89atvOsWM=",
+        "owner": "fumoctl",
+        "repo": "bash-autosuggest",
+        "rev": "57e241d7928c059bc1ed8d315a239a2a709076c1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "fumoctl",
+        "repo": "bash-autosuggest",
+        "type": "github"
+      }
+    },
     "chaotic": {
       "inputs": {
         "flake-schemas": "flake-schemas",
@@ -578,6 +598,7 @@
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
+        "bash-autosuggest": "bash-autosuggest",
         "chaotic": "chaotic",
         "disko": "disko",
         "home-manager": "home-manager_2",

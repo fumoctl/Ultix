@@ -198,8 +198,6 @@
   };
 
   # --- User Declaration & Home Manager Integration ---
-  programs.zsh.enable = true;
-
   users.mutableUsers = false;
   users.groups.fumoctl = { };
   users.users.fumoctl = {
@@ -222,7 +220,7 @@
       "podman"
       "gamemode"
     ];
-    shell = pkgs.zsh;
+    shell = pkgs.bashInteractive;
     linger = true;
     autoSubUidGidRange = true;
   };

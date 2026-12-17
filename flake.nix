@@ -47,6 +47,10 @@
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    bash-autosuggest = {
+      url = "github:fumoctl/bash-autosuggest";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
@@ -140,10 +144,9 @@
               hmCfg.home.activation.syncSteamCompatTools.data
             }
           '';
-          zshMigrateAct = pkgs.writeShellScript "zsh-migrate-act" ''
-            set -euo pipefail
-            ${hmCfg.home.activation.migrateZshHistory.data}
-          '';
+          bashrcFile = hmCfg.home.file.".bashrc".source;
+          inputrcFile = hmCfg.home.file.".inputrc".source;
+          userShell = lib.getExe desktop.config.users.users.fumoctl.shell;
           gearleverAct = pkgs.writeShellScript "gearlever-dir-act" ''
             set -euo pipefail
             ${hmCfg.home.activation.configureGearLeverDir.data}
@@ -381,7 +384,7 @@
             fi
             test -x "$compatDir/Proton-CachyOS/proton"
 
-            # 6. tzupdate VPN guard/dispatcher, Zsh history migration, and impermanence-clean-root
+            # 6. tzupdate VPN guard/dispatcher, Bash autosuggest + Readline, and impermanence-clean-root
             mkdir -p "$TMP/tz-bin"
             printf '#!${pkgs.runtimeShell}\nprintf "%%s\\n" "''${FAKE_ROUTE:-}"\n' > "$TMP/tz-bin/ip"
             printf '#!${pkgs.runtimeShell}\necho "$*" >> "$TMP/systemctl.log"\n' > "$TMP/tz-bin/systemctl"
@@ -404,15 +407,72 @@
             PATH="$TMP/tz-bin:$PATH" "$TMP/tz-disp" enp9s0 up
             grep -Fxq "start --no-block tzupdate.service" "$TMP/systemctl.log"
 
-            zshHome="$TMP/zsh-home"
-            mkdir -p "$zshHome/.config/zsh"
-            printf 'echo legacy\n' > "$zshHome/.config/zsh/.zsh_history"
-            HOME="$zshHome" ${zshMigrateAct}
-            test "$(stat -c '%a' "$zshHome/.local/state/zsh/history")" = "600"
-            grep -Fxq "echo legacy" "$zshHome/.local/state/zsh/history"
-            printf 'echo newer\n' > "$zshHome/.local/state/zsh/history"
-            HOME="$zshHome" ${zshMigrateAct}
-            grep -Fxq "echo newer" "$zshHome/.local/state/zsh/history"
+            bashHome="$TMP/bash-home"
+            mkdir -p "$bashHome/work"
+            touch "$bashHome/work/alpha.txt" "$bashHome/work/beta.txt"
+            sed "s|/home/fumoctl|$bashHome|g" ${bashrcFile} > "$bashHome/.bashrc"
+            if HOME="$bashHome" ${userShell} -c '. "$HOME/.bashrc"; enable -a | grep -q "bash_autosuggest"'; then
+              exit 1
+            fi
+            python3 - "$bashHome" ${userShell} ${inputrcFile} <<'PY'
+            import os, pty, select, sys, time
+
+            home, bash, inputrc = sys.argv[1:4]
+            os.makedirs(f"{home}/.local/state/bash", exist_ok=True)
+            with open(f"{home}/.local/state/bash/history", "w") as f:
+                f.write("echo autosuggest_ok\n")
+            pid, fd = pty.fork()
+            if pid == 0:
+                os.chdir(f"{home}/work")
+                os.environ.update({"HOME": home, "INPUTRC": inputrc, "TERM": "xterm-256color", "PS1": "$ "})
+                os.execv(bash, [bash, "--noprofile", "--rcfile", f"{home}/.bashrc", "-i"])
+
+            def drain(wait=0.25):
+                buf, last = b"", time.monotonic()
+                while time.monotonic() - last < wait:
+                    r, _, _ = select.select([fd], [], [], 0.02)
+                    if r:
+                        try:
+                            chunk = os.read(fd, 4096)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        buf += chunk
+                        last = time.monotonic()
+                return buf
+
+            drain()
+            os.write(fd, b"echo a")
+            ghost = drain(0.2)
+            assert b"\x1b[32mecho\x1b[0m" in ghost and b"\x1b[38;5;242mutosuggest_ok\x1b[0m" in ghost, ghost
+            os.write(fd, b"\x1b[C\n")
+            out1 = drain(0.25)
+            assert b"autosuggest_ok\r\n" in out1, out1
+            os.write(fd, b"echo \t\t\t\x1b[Z\nexit\n")
+            out2 = drain(0.35)
+            assert b"alpha.txt\r\n" in out2, out2
+            os.close(fd)
+            os.waitpid(pid, 0)
+            PY
+
+            # Verify dpoggi-style prompt: clean/dirty git status, exit code, and TERM=dumb
+            gitRepo="$TMP/prompt-repo"
+            ${lib.getExe pkgs.git} init -q -b main "$gitRepo"
+            ${lib.getExe pkgs.git} -C "$gitRepo" -c user.name=t -c user.email=t@t commit --allow-empty -qm init
+            HOME="$bashHome" TERM=xterm-256color ${userShell} --noprofile --rcfile "$bashHome/.bashrc" -ic '
+              cd "'"$gitRepo"'"
+              _ultix_prompt
+              [[ $PS1 == *"(_ultix_branch"* || $_ultix_branch == "main" ]]
+              [[ $PS1 == *"○"* && $PS1 != *"*"* ]]
+              touch dirty
+              _ultix_prompt
+              [[ $PS1 == *"*"* ]]
+              (exit 7) || _ultix_prompt
+              [[ $PS1 == *"7 ↵ "* ]]
+              TERM=dumb _ultix_prompt
+              [[ $PS1 == "\$ " ]]
+            '
 
             mkdir -p "$TMP/initrd-bin"
             cat > "$TMP/initrd-bin/mountpoint" <<'EOF'

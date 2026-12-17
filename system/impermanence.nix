@@ -148,7 +148,7 @@
         ".local/state/noctalia"
         ".local/state/portal-screen-mirror"
         ".local/state/wireplumber"
-        ".local/state/zsh"
+        ".local/state/bash"
         ".local/bin"
 
         # Caches & Flatpak user state
