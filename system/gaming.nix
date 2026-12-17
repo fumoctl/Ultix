@@ -423,80 +423,79 @@ let
 
   lsfgVkConf =
     let
+      baseProfile = {
+        flow_scale = 0.85;
+        performance_mode = false;
+        color_space = "srgb";
+        transfer_function = "srgb";
+        pacing_mode = "vsync";
+        override_present_mode = false;
+        preserve_swapchain_image_count = false;
+      };
+      profiles =
+        map
+          (
+            {
+              performance,
+              hdr,
+              vsync,
+              multiplier,
+            }:
+            let
+              parts =
+                lib.optional performance "performance" ++ lib.optional hdr "hdr" ++ lib.optional vsync "vsync";
+            in
+            let
+              parts =
+                lib.optional performance "performance"
+                ++ lib.optional hdr "hdr"
+                ++ lib.optional vsync "vsync";
+            in
+            baseProfile
+            // lib.optionalAttrs performance {
+              flow_scale = 0.75;
+              performance_mode = true;
+            }
+            // lib.optionalAttrs hdr {
+              color_space = "hdr10";
+              transfer_function = "pq";
+            }
+            // {
+              name =
+                (if parts == [ ] then "default" else lib.concatStringsSep "-" parts)
+                + lib.optionalString (multiplier != 2) "-${toString multiplier}x";
+              inherit multiplier;
+              override_present_mode = vsync;
+            }
+          )
+          (
+            lib.cartesianProduct {
+              performance = [
+                false
+                true
+              ];
+              hdr = [
+                false
+                true
+              ];
+              vsync = [
+                false
+                true
+              ];
+              multiplier = [
+                2
+                3
+                4
+              ];
+            }
+          );
       unvalidated = (pkgs.formats.toml { }).generate "lsfg-vk-conf.toml" {
         version = 2;
         global = {
           allow_fp16 = true;
           log_level = "info";
         };
-        profile = [
-          {
-            name = "default";
-            multiplier = 2;
-            flow_scale = 0.85;
-            performance_mode = false;
-            color_space = "srgb";
-            transfer_function = "srgb";
-            pacing_mode = "vsync";
-            override_present_mode = false;
-            preserve_swapchain_image_count = false;
-          }
-          {
-            name = "vsync";
-            multiplier = 2;
-            flow_scale = 0.85;
-            performance_mode = false;
-            color_space = "srgb";
-            transfer_function = "srgb";
-            pacing_mode = "vsync";
-            override_present_mode = true;
-            preserve_swapchain_image_count = false;
-          }
-          {
-            name = "performance";
-            multiplier = 2;
-            flow_scale = 0.75;
-            performance_mode = true;
-            color_space = "srgb";
-            transfer_function = "srgb";
-            pacing_mode = "vsync";
-            override_present_mode = false;
-            preserve_swapchain_image_count = false;
-          }
-          {
-            name = "performance-vsync";
-            multiplier = 2;
-            flow_scale = 0.75;
-            performance_mode = true;
-            color_space = "srgb";
-            transfer_function = "srgb";
-            pacing_mode = "vsync";
-            override_present_mode = true;
-            preserve_swapchain_image_count = false;
-          }
-          {
-            name = "hdr";
-            multiplier = 2;
-            flow_scale = 0.85;
-            performance_mode = false;
-            color_space = "hdr10";
-            transfer_function = "pq";
-            pacing_mode = "vsync";
-            override_present_mode = false;
-            preserve_swapchain_image_count = false;
-          }
-          {
-            name = "hdr-vsync";
-            multiplier = 2;
-            flow_scale = 0.85;
-            performance_mode = false;
-            color_space = "hdr10";
-            transfer_function = "pq";
-            pacing_mode = "vsync";
-            override_present_mode = true;
-            preserve_swapchain_image_count = false;
-          }
-        ];
+        profile = profiles;
       };
     in
     pkgs.runCommandLocal "lsfg-vk-conf.toml" { } ''
@@ -902,9 +901,8 @@ in
   };
 
   home-manager.users.fumoctl = {
-    # Declarative `lsfg-vk` configuration (`default`, `vsync`, `performance`,
-    # `performance-vsync`, `hdr`, and `hdr-vsync` profiles),
-    # validated at build time via `lsfg-vk-cli validate`.
+    # Declarative `lsfg-vk` configuration (`default` + `performance`/`hdr`/`vsync`
+    # combinations across 2x, `-3x`, and `-4x`), validated at build time via `lsfg-vk-cli validate`.
     xdg.configFile."lsfg-vk/conf.toml" = {
       source = lsfgVkConf;
       force = true;

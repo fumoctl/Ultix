@@ -11,11 +11,11 @@
       "version_upper_bound": null,
       "release_prefix": null,
       "submodules": false,
-      "version": "v5.3.3",
-      "revision": "7801d061243d7b753bad0e0b3c057cd250b11755",
-      "url": "https://api.github.com/repos/DietrichGebert/ponytail/tarball/refs/tags/v5.3.3",
-      "hash": "sha256-CY0EifTY0UVc6/FPGVJjEfYEf/8QLsINQmoYYKZYh98="
+      "version": "v5.4.0",
+      "revision": "4b36f09c2754e7663f93afe1ee8b79b684e59356",
+      "url": "https://api.github.com/repos/DietrichGebert/ponytail/tarball/refs/tags/v5.4.0",
+      "hash": "sha256-kNRJM+H0I8UQxFu32lFKUZIgwU7jwZzi5vlVH7XzuAg="
     }
   },
-  "version": 7
+  "version": 8
 }
