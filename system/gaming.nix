@@ -1039,6 +1039,7 @@ in
     mesa-demos
     lsfg-vk
     gs-run
+    unstable.umu-launcher
     winetricks
     bottles-winetricks
     (unstable.bottles.override {

@@ -43,11 +43,6 @@
   programs.nh = {
     enable = true;
     flake = "/home/fumoctl/Projects/Ultix";
-    clean = {
-      enable = true;
-      dates = "weekly";
-      extraArgs = "--keep 15 --keep-since 14d --no-direnv";
-    };
   };
 
   nixpkgs.config = {

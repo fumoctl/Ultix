@@ -59,7 +59,7 @@ Ultix/
 
 - **Unstable & HM `pkgs`**: `system/common.nix` overlays `inputs.nixpkgs-unstable` as `pkgs.unstable` (`allowUnfree = true`, `android_sdk.accept_license = true`); never re-import it or set `nixpkgs.*` in `home/*.nix` (`useGlobalPkgs = true`).
 - **`follows` & caches**: Cached/coupled inputs (`chaotic`, `noctalia`, `umbriel`, `noctalia-greeter`) keep their locked `nixpkgs` so `{noctalia,umbriel}.cachix.org`, `nyx-cache.chaotic.cx`, and Chaotic kernel/overlay pairs hit caches; non-cached inputs (`home-manager`, `sops-nix`, `impermanence`, `disko`, `lsfg-vk`, `nix-alien`, `windscribe-nix`, `portal-screen-mirror`, `rstream`, `antigravity-nix`) follow `nixpkgs`. Duplicate `substituters` (`flake.nix` `nixConfig` + `system/common.nix` `nix.settings`) are harmless — never `mkForce`.
-- **Pruning (`nh`)**: `programs.nh` (`flake = "/home/fumoctl/Projects/Ultix"`, `clean.enable = true`) owns rebuilds + weekly GC; never set `nix.gc.automatic`. `limine.maxGenerations` bounds `/boot`.
+- **Pruning (`nh`)**: `programs.nh` owns rebuilds; automatic GC (`clean.enable`/`nix.gc.automatic`) is off (manual `nh clean`). `limine.maxGenerations` bounds `/boot`.
 
 ## 4. Storage, Impermanence & Credential Invariants
 
