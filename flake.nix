@@ -155,6 +155,9 @@
             builtins.replaceStrings [ "/btrfs_tmp" ] [ "$BTRFS_TMP" ]
               desktop.config.boot.initrd.systemd.services.impermanence-clean-root.script
           );
+          onlyofficePkg = lib.findFirst (
+            p: (p.pname or p.name or "") == "onlyoffice-desktopeditors"
+          ) null hmCfg.home.packages;
         in
         pkgs.runCommandLocal "ultix-checks"
           {
@@ -546,6 +549,30 @@
               exit 1
             fi
             cmp -s "$glKeyfile" "$TMP/gl-malformed.orig"
+
+            # 8. onlyoffice-desktopeditors enforces --system-title-bar & Arimo default templates
+            ooBwrap="$(readlink -f "${onlyofficePkg}/bin/onlyoffice-desktopeditors")"
+            ooInit="$(grep -oE '/nix/store/[^[:space:]]+-onlyoffice-desktopeditors-[^[:space:]]+-init' "$ooBwrap" | head -n1)"
+            grep -Fq -- "--system-title-bar" "$ooInit"
+            grep -Fq -- "${onlyofficePkg.arimoEmpty}" "$ooBwrap"
+            ooDesktop="${onlyofficePkg}/share/applications/onlyoffice-desktopeditors.desktop"
+            test "$(grep -c "^Exec=" "$ooDesktop")" -gt 0
+            test "$(grep -c "^Exec=" "$ooDesktop")" -eq "$(grep -c "^Exec=${onlyofficePkg}/bin/onlyoffice-desktopeditors" "$ooDesktop")"
+            python3 - "${onlyofficePkg.arimoEmpty}" <<'PY'
+            import pathlib, sys, xml.etree.ElementTree as ET, zipfile
+            root = pathlib.Path(sys.argv[1])
+            for loc in ("default", "en-US"):
+                for fn, member, expected in (
+                    ("new.docx", "word/theme/theme1.xml", 'typeface="Arimo"'),
+                    ("new.xlsx", "xl/styles.xml", '<name val="Arimo"/>'),
+                    ("new.xlsx", "xl/theme/theme1.xml", 'typeface="Arimo"'),
+                    ("new.pptx", "ppt/theme/theme1.xml", 'typeface="Arimo"'),
+                ):
+                    with zipfile.ZipFile(root / loc / fn) as z:
+                        txt = z.read(member).decode("utf-8")
+                    ET.fromstring(txt)
+                    assert expected in txt, (loc, fn, member)
+            PY
 
             touch "$out"
           '';

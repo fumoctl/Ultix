@@ -273,8 +273,8 @@ in
           "battery"
           "control-center"
         ];
-        font_family = "JetBrainsMono NF Medium";
-        font_weight = 400;
+        font_family = "Inconsolata LGC";
+        font_weight = 500;
         margin_edge = 5;
         margin_ends = 10;
         padding = 10;

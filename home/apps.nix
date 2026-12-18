@@ -21,7 +21,97 @@
     # Productivity & daily desktop applications
     resources
     unstable.discord
-    onlyoffice-desktopeditors
+    # Configure ONLYOFFICE declaratively inside its FHS env:
+    # - `--system-title-bar` drops ONLYOFFICE's custom CSD shadow/resize padding
+    #   (which Umbriel otherwise blurs and borders).
+    # - `extraFontPackages` installs Arimo as real `.ttf` files in `/usr/share/fonts`.
+    # - `--ro-bind` overlays `converter/empty` with Arimo-defaulted OOXML templates.
+    (onlyoffice-desktopeditors.override {
+      extraFontPackages = [ (google-fonts.override { fonts = [ "Arimo" ]; }) ];
+      buildFHSEnv =
+        args:
+        let
+          emptySrc = "${args.passthru.derivation}/share/desktopeditors/converter/empty";
+          patchEmptyTemplates = writeText "patch-onlyoffice-empty.py" ''
+            import pathlib
+            import re
+            import shutil
+            import sys
+            import zipfile
+
+            src_root = pathlib.Path(sys.argv[1])
+            dst_root = pathlib.Path(sys.argv[2])
+            font_re = re.compile(r'typeface="(?:Arial|Calibri(?: Light)?)"')
+            xl_font_re = re.compile(r'<name val="(?:Arial|Calibri)"/>')
+            targets = {
+                "word/theme/theme1.xml",
+                "xl/theme/theme1.xml",
+                "xl/styles.xml",
+                "ppt/theme/theme1.xml",
+                "ppt/theme/theme2.xml",
+                "ppt/notesSlides/notesSlide1.xml",
+            }
+            patched = set()
+
+            for path in sorted(src_root.rglob("*")):
+                rel = path.relative_to(src_root)
+                out = dst_root / rel
+                if path.is_dir():
+                    out.mkdir(parents=True, exist_ok=True)
+                    continue
+                out.parent.mkdir(parents=True, exist_ok=True)
+                if path.suffix not in (".docx", ".xlsx", ".pptx"):
+                    shutil.copyfile(path, out)
+                    continue
+                changed = False
+                with zipfile.ZipFile(path, "r") as zin, zipfile.ZipFile(
+                    out, "w", compression=zipfile.ZIP_DEFLATED
+                ) as zout:
+                    for info in zin.infolist():
+                        data = zin.read(info.filename)
+                        if info.filename in targets:
+                            text = data.decode("utf-8")
+                            if info.filename == "xl/styles.xml":
+                                new_text, n = xl_font_re.subn('<name val="Arimo"/>', text)
+                            else:
+                                new_text, n = font_re.subn('typeface="Arimo"', text)
+                            if n:
+                                changed = True
+                                data = new_text.encode("utf-8")
+                        zout.writestr(info, data)
+                if changed:
+                    patched.add(rel.as_posix())
+
+            for required in (
+                "default/new.docx",
+                "default/new.xlsx",
+                "default/new.pptx",
+                "en-US/new.docx",
+                "en-US/new.xlsx",
+                "en-US/new.pptx",
+            ):
+                if required not in patched:
+                    raise SystemExit(f"failed to patch expected ONLYOFFICE template: {required}")
+          '';
+          arimoEmpty = runCommandLocal "onlyoffice-arimo-empty" { } ''
+            ${lib.getExe python3} ${patchEmptyTemplates} "${emptySrc}" "$out"
+          '';
+        in
+        buildFHSEnv (
+          args
+          // {
+            runScript = "/bin/onlyoffice-desktopeditors --system-title-bar";
+            extraBwrapArgs = (args.extraBwrapArgs or [ ]) ++ [
+              "--ro-bind"
+              "${arimoEmpty}"
+              emptySrc
+            ];
+            passthru = (args.passthru or { }) // {
+              inherit arimoEmpty;
+            };
+          }
+        );
+    })
     # Expose only the `soffice` CLI from LibreOffice (for headless conversions)
     # without installing its GUI `.desktop` launchers or MIME registrations.
     (runCommandLocal "soffice" { } ''

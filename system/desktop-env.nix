@@ -48,7 +48,7 @@ in
       user.default = "fumoctl";
       appearance = {
         theme_mode = "dark";
-        font_family = "JetBrainsMono Nerd Font";
+        font_family = "Inconsolata LGC";
       };
       cursor = {
         theme = "Bibata-Modern-Ice";
@@ -184,15 +184,9 @@ in
   fonts = {
     fontDir.enable = true;
     packages = with pkgs; [
-      nerd-fonts.jetbrains-mono
       nerd-fonts.symbols-only
-      nerd-fonts.ubuntu-mono
-      nerd-fonts.ubuntu
-      nerd-fonts.hack
-      nerd-fonts.fira-code
-      nerd-fonts.inconsolata
-      inconsolata
       inconsolata-lgc
+      (google-fonts.override { fonts = [ "Arimo" ]; })
       noto-fonts
       noto-fonts-cjk-sans
       noto-fonts-cjk-serif
@@ -204,10 +198,13 @@ in
 
     fontconfig.defaultFonts = {
       monospace = [
-        "JetBrainsMono Nerd Font"
+        "Inconsolata LGC"
+        "Symbols Nerd Font"
         "Noto Sans Mono CJK JP"
       ];
       sansSerif = [
+        "Arimo"
+        "Symbols Nerd Font"
         "Noto Sans CJK JP"
         "Liberation Sans"
       ];
