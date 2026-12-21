@@ -114,7 +114,7 @@
           pluginSources = lib.mapAttrsToList (_: v: v.source) (
             lib.filterAttrs (k: _: lib.hasPrefix ".gemini/config/plugins/" k) hmCfg.home.file
           );
-          pluginBuilder = (builtins.head pluginSources).builder;
+          pluginBuilder = (lib.findFirst (p: p ? pluginBuilder) null pluginSources).pluginBuilder;
           skillsSource = hmCfg.home.file.".gemini/config/skills".source;
           gsRun = lib.findFirst (
             p: (p.pname or p.name or "") == "gs-run"
@@ -175,7 +175,7 @@
             for p in ${lib.escapeShellArgs pluginSources}; do
               test -f "$p/plugin.json"
               found=0
-              for s in "$p"/skills/*/SKILL.md; do
+              for s in "$p"/skills/*/SKILL.md "$p"/rules/*.md; do
                 if [ -f "$s" ]; then found=1; fi
               done
               test "$found" -eq 1

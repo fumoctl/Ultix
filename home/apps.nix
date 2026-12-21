@@ -297,16 +297,53 @@
         in
         pkgs.runCommandLocal "antigravity-plugin-${name}"
           {
-            passthru.builder = buildAntigravityPlugin;
+            passthru.pluginBuilder = buildAntigravityPlugin;
           }
           ''
             ${lib.getExe pkgs.python3} ${buildAntigravityPlugin} ${lib.escapeShellArg name} ${src} "$out" ${lib.escapeShellArg pinVersion}
             HOME="$(mktemp -d)" ${lib.getExe pkgs.google-antigravity-cli} plugin validate --strict "$out"
           '';
+      githubPrPlugin =
+        let
+          manifest = (pkgs.formats.json { }).generate "github-pr-workflow-plugin.json" {
+            name = "github-pr-workflow";
+            version = "1.0.0";
+            description = "Use feature branches and GitHub PRs when pushing/merging on GitHub repos.";
+          };
+          rules = pkgs.writeText "github-pr-workflow-AGENTS.md" ''
+            # GitHub Branch & PR Workflow
+
+            Applies in any git repository whose `origin` remote points to `github.com`, unless the user explicitly asks to commit or push directly to the default branch.
+
+            ## Branching
+            - Before committing changes while on the repository's default branch (`main` or `master`), create and switch to a short descriptive branch (`git checkout -b <short-kebab-name>`).
+            - If already on a non-default branch for the current task, stay on it.
+
+            ## Pushing, Opening a PR & Merging (Explicit Request Only)
+            - **Never** push, open a PR, or merge automatically after finishing edits. Only run the steps below when the user explicitly asks (e.g., "push", "open a PR", "merge", "ship it").
+            - Ensure all intended changes are committed on the feature branch, then push with `git push -u origin HEAD`.
+            - Open a PR against the default branch with `gh pr create --fill` (or reuse an existing open PR for the branch).
+            - Merge **without** `--auto` (so GitHub's "Allow auto-merge" setting is not required):
+              1. If the PR has status checks, wait for them (`gh pr checks --watch`); if no checks exist, proceed immediately.
+              2. Merge and delete the remote/local feature branch with `gh pr merge --merge --delete-branch`.
+              3. If branch protection or failing checks block the merge, stop and report the reason instead of bypassing checks.
+            - Switch back to the default branch and update it (`git checkout <default> && git pull --ff-only`).
+          '';
+        in
+        pkgs.runCommandLocal "antigravity-plugin-github-pr-workflow" { } ''
+          mkdir -p "$out/rules"
+          cp ${manifest} "$out/plugin.json"
+          cp ${rules} "$out/rules/AGENTS.md"
+          HOME="$(mktemp -d)" ${lib.getExe pkgs.google-antigravity-cli} plugin validate --strict "$out"
+        '';
     in
     {
       ".gemini/config/skills" = {
         source = ../dotfiles/skills;
+        recursive = true;
+      };
+      ".gemini/config/plugins/github-pr-workflow" = {
+        source = githubPrPlugin;
         recursive = true;
       };
     }
