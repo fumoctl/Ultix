@@ -202,6 +202,10 @@
           method = "symlink";
         }
         {
+          file = ".local/share/user-places.xbel";
+          method = "symlink";
+        }
+        {
           file = ".config/elisarc";
           method = "symlink";
         }
@@ -229,11 +233,13 @@
     };
   };
 
-  # Qt's QSaveFile (used by KConfig) refuses to follow dangling symlinks;
-  # pre-creating empty target files in /persist lets KDE apps save cleanly.
+  # Qt's QSaveFile (used by KConfig and KBookmarkManager) refuses to follow
+  # dangling symlinks; pre-creating empty target files in /persist lets KDE
+  # apps save cleanly.
   systemd.tmpfiles.rules = [
     "f /persist/home/fumoctl/.config/dolphinrc 0600 fumoctl fumoctl -"
     "f /persist/home/fumoctl/.local/state/dolphinstaterc 0600 fumoctl fumoctl -"
+    "f /persist/home/fumoctl/.local/share/user-places.xbel 0600 fumoctl fumoctl -"
     "f /persist/home/fumoctl/.config/elisarc 0600 fumoctl fumoctl -"
     "f /persist/home/fumoctl/.local/state/elisastaterc 0600 fumoctl fumoctl -"
     "f /persist/home/fumoctl/.config/konsolerc 0600 fumoctl fumoctl -"

@@ -447,9 +447,7 @@ let
             in
             let
               parts =
-                lib.optional performance "performance"
-                ++ lib.optional hdr "hdr"
-                ++ lib.optional vsync "vsync";
+                lib.optional performance "performance" ++ lib.optional hdr "hdr" ++ lib.optional vsync "vsync";
             in
             baseProfile
             // lib.optionalAttrs performance {
