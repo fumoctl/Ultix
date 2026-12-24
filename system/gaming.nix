@@ -856,12 +856,14 @@ in
 
   hardware.steam-hardware.enable = true;
 
-  # Grant active seat access to Pulsar mice/dongles for Bibimbap (bbb.pulsar.gg) WebHID/WebUSB.
-  # Must run before 73-seat-late.rules so `uaccess` applies (extraRules lands in 99-local.rules).
+  # Grant active seat access to Pulsar mice/dongles (3710) and their Compx DFU bootloader (3554)
+  # for Bibimbap (bbb.pulsar.gg) WebHID/WebUSB. Must run before 73-seat-late.rules so `uaccess` applies.
   services.udev.packages = [
     (pkgs.writeTextDir "lib/udev/rules.d/70-pulsar.rules" ''
       SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3710", TAG+="uaccess"
       SUBSYSTEM=="usb", ATTR{idVendor}=="3710", TAG+="uaccess"
+      SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", TAG+="uaccess"
+      SUBSYSTEM=="usb", ATTR{idVendor}=="3554", TAG+="uaccess"
     '')
   ];
 
