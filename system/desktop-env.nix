@@ -265,6 +265,7 @@ in
     };
   };
   services.udev.packages = [ pkgs.media-player-info ];
+  hardware.keyboard.uhk.enable = true;
 
   services.dbus.packages = with pkgs.kdePackages; [
     dolphin
