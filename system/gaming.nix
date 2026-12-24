@@ -856,6 +856,15 @@ in
 
   hardware.steam-hardware.enable = true;
 
+  # Grant active seat access to Pulsar mice/dongles for Bibimbap (bbb.pulsar.gg) WebHID/WebUSB.
+  # Must run before 73-seat-late.rules so `uaccess` applies (extraRules lands in 99-local.rules).
+  services.udev.packages = [
+    (pkgs.writeTextDir "lib/udev/rules.d/70-pulsar.rules" ''
+      SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3710", TAG+="uaccess"
+      SUBSYSTEM=="usb", ATTR{idVendor}=="3710", TAG+="uaccess"
+    '')
+  ];
+
   # Raise Mesa shader cache cap from 1G default so multiple games don't evict pipelines.
   environment.sessionVariables.MESA_SHADER_CACHE_MAX_SIZE = "12G";
 
