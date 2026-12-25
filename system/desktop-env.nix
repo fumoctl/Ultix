@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -64,6 +65,13 @@ in
     };
   };
 
+  # Auto-login straight into Umbriel on boot (LUKS already gates physical access);
+  # logging out falls back to `default_session` (`noctalia-greeter`).
+  services.greetd.settings.initial_session = {
+    command = lib.getExe' config.programs.umbriel.package "start-umbriel";
+    user = "fumoctl";
+  };
+
   # Seed AccountsService portrait for `fumoctl` so `noctalia-greeter` displays
   # it on the login screen (`greeter` cannot traverse `0700` /home/fumoctl).
   systemd.tmpfiles.rules = [
@@ -72,10 +80,11 @@ in
   ];
 
   # GNOME Keyring: secret service (libsecret) + PKCS#11, DBus-activated and
-  # started per-user by Home Manager. `noctalia-greeter` logs in through
-  # `greetd`, so its PAM stack unlocks the login keyring automatically. SSH
-  # component is intentionally NOT enabled (HM side): gpg-agent already provides
-  # the SSH agent via programs.gnupg.agent.
+  # started per-user by Home Manager. `greetd`'s PAM stack unlocks the login
+  # keyring on password login via `noctalia-greeter` (`initial_session`
+  # auto-login skips password entry, so a password-protected keyring stays locked
+  # until unlocked or given a blank password). SSH component is intentionally NOT
+  # enabled (HM side): gpg-agent already provides the SSH agent.
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.greetd.enableGnomeKeyring = true;
 
