@@ -80,13 +80,22 @@ in
   ];
 
   # GNOME Keyring: secret service (libsecret) + PKCS#11, DBus-activated and
-  # started per-user by Home Manager. `greetd`'s PAM stack unlocks the login
-  # keyring on password login via `noctalia-greeter` (`initial_session`
-  # auto-login skips password entry, so a password-protected keyring stays locked
-  # until unlocked or given a blank password). SSH component is intentionally NOT
-  # enabled (HM side): gpg-agent already provides the SSH agent.
+  # started per-user by Home Manager. `greetd`'s `initial_session` skips PAM
+  # `auth`, so `pam_fde_boot_pw` injects the LUKS passphrase cached by
+  # `systemd-cryptsetup` in root's kernel keyring (`cryptsetup`) before `login`'s
+  # `pam_gnome_keyring.so auto_start` runs (`login.keyring` password must match
+  # the LUKS passphrase). SSH component is intentionally NOT enabled (HM side):
+  # gpg-agent already provides the SSH agent via programs.gnupg.agent.
   services.gnome.gnome-keyring.enable = true;
-  security.pam.services.greetd.enableGnomeKeyring = true;
+  security.pam.services.greetd = {
+    enableGnomeKeyring = true;
+    rules.session.fde_boot_pw = {
+      order = config.security.pam.services.greetd.rules.session.login.order - 10;
+      control = "optional";
+      modulePath = "${pkgs.pam_fde_boot_pw}/lib/security/pam_fde_boot_pw.so";
+      settings.inject_for = "gkr";
+    };
+  };
 
   # --- Input, Audio & Power ---
   services.xserver = {
