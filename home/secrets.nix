@@ -27,13 +27,13 @@ in
       "fumopgp.key" = {
         mode = "0600";
       };
-      abacusai_api_key = {
+      venice_api_key = {
         mode = "0600";
       };
     };
 
     templates."shell-secrets.sh".content = ''
-      export ABACUSAI_API_KEY="${config.sops.placeholder.abacusai_api_key}"
+      export VENICE_API_KEY="${config.sops.placeholder.venice_api_key}"
     '';
   };
 

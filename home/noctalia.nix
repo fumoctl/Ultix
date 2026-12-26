@@ -500,11 +500,11 @@ in
           blur = false;
           opacity = 1.0;
         }
-        # Keep gamescope (whose Wayland backend clears app_id to "") and native
-        # Steam/Proton games opaque and unblurred so 5120x1440@200Hz frames are
+        # Keep gamescope (whose Wayland backend clears app_id to "") and
+        # Steam/Proton/Bottles/Wine apps opaque and unblurred so game frames are
         # not composited through Kawase blur.
         {
-          match.app_id = "^(gamescope|steam_app_.*|)$";
+          match.app_id = "^(gamescope|steam_app_.*|steam_proton|.*\\.[Ee][Xx][Ee]|)$";
           blur = false;
           shadow = false;
           opacity = 1.0;
