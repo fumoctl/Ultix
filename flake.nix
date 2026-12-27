@@ -161,6 +161,11 @@
           noctaliaBin = lib.getExe hmCfg.programs.noctalia.package;
           konsoleTpl = hmCfg.programs.noctalia.settings.theme.templates.user.konsole;
           konsoleHook = builtins.head (lib.splitString " " konsoleTpl.pre_hook);
+          wpLv2Path = desktop.config.systemd.user.services.wireplumber.environment.LV2_PATH;
+          blacksharkGraph =
+            (builtins.head
+              desktop.config.services.pipewire.wireplumber.extraConfig."51-blackshark-volume"."node.software-dsp.rules"
+            ).actions.create-filter.filter-path;
         in
         pkgs.runCommandLocal "ultix-checks"
           {
@@ -631,6 +636,48 @@
             grep -Fxq 'Description=Noctalia' "$konsoleOut"
             grep -Fq 'ColorScheme=noctalia-transition' "$TMP/dev/pts/7"
             grep -Fq 'ColorScheme=noctalia' "$TMP/dev/pts/7"
+
+            # 10. BlackShark WirePlumber LV2 DSP graph port symbols, bounds, enums, and lookahead invariants
+            python3 - "${wpLv2Path}" "${blacksharkGraph}" <<'PY'
+            import json, pathlib, re, sys
+
+            lv2_dir = pathlib.Path(sys.argv[1]) / "lsp-plugins.lv2"
+            graph = json.loads(pathlib.Path(sys.argv[2]).read_text())["filter.graph"]
+            expected_enums = {
+                "compressor_stereo": {"cm": ("Down", 0), "sct": ("Feed-forward", 0), "scm": ("Peak", 0), "scs": ("Max", 5), "shpm": ("off", 0)},
+                "limiter_stereo": {"mode": ("Herm Wide", 1), "ovs": ("Half x2/24 bit", 2)},
+            }
+            audio_ports = {}
+            for node in graph["nodes"]:
+                plug_id = node["plugin"].rsplit("/", 1)[1]
+                ttl = (lv2_dir / f"{plug_id}.ttl").read_text()
+                ports_sec = ttl.split("lv2:port [", 1)[1].split("\n\t]\n\t.", 1)[0]
+                ctrl_bounds, enums, a_in, a_out = {}, {}, set(), set()
+                for blk in ports_sec.split("\n\t] , [\n"):
+                    sym = re.search(r'lv2:symbol\s+"([^"]+)"', blk).group(1)
+                    if "lv2:AudioPort" in blk:
+                        (a_in if "lv2:InputPort" in blk else a_out).add(f"{node['name']}:{sym}")
+                    elif "lv2:InputPort" in blk and "lv2:ControlPort" in blk:
+                        lo = float(re.search(r"lv2:minimum\s+([-+0-9.eE]+)", blk).group(1))
+                        hi = float(re.search(r"lv2:maximum\s+([-+0-9.eE]+)", blk).group(1))
+                        ctrl_bounds[sym] = (lo, hi)
+                        enums[sym] = {m.group(1): int(m.group(2)) for m in re.finditer(r'rdfs:label\s+"([^"]+)"\s*;\s*rdf:value\s+(-?\d+)', blk)}
+                audio_ports[node["name"]] = (a_in, a_out)
+                c = node["control"]
+                for k, v in c.items():
+                    assert k in ctrl_bounds, (plug_id, k)
+                    lo, hi = ctrl_bounds[k]
+                    assert lo <= float(v) <= hi, (plug_id, k, v, lo, hi)
+                for k, (label, val) in expected_enums[plug_id].items():
+                    assert c[k] == val and enums[k].get(label) == val, (plug_id, k, label, val, enums[k])
+                if plug_id == "limiter_stereo":
+                    assert c["at"] <= c["lk"] and c["rt"] <= 2 * c["lk"], c
+            all_in = set().union(*(p[0] for p in audio_ports.values()))
+            all_out = set().union(*(p[1] for p in audio_ports.values()))
+            assert set(graph["inputs"]) <= all_in and set(graph["outputs"]) <= all_out
+            for lnk in graph["links"]:
+                assert lnk["output"] in all_out and lnk["input"] in all_in, lnk
+            PY
 
             touch "$out"
           '';

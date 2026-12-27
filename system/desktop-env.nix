@@ -33,8 +33,9 @@ let
       "filter.graph" = {
         nodes = [
           # Stage 1 (0 ms latency): Peak+Hold ceiling leveler (+20.1 dB input gain,
-          # -2.0 dBFS threshold, 60 ms hold + 350 ms release) holds gain steady across
-          # bass cycles so vocals/treble don't pick up wave-cycle IMD grain.
+          # -2.0 dBFS knee center with -1.0 dB soft knee -> strict unity below 81 dB SPL,
+          # 60 ms hold + 350 ms release) holds gain steady across bass cycles so
+          # vocals/treble don't pick up wave-cycle IMD grain.
           {
             type = "lv2";
             name = "leveler";
@@ -43,23 +44,24 @@ let
               enabled = 1;
               g_in = 10.1158; # +20.1 dB: cancels raw sink's -20.1 dB below threshold
               g_out = 1.0;
-              cm = 0; # Downward
+              cm = 0; # Down
               sct = 0; # Feed-forward
               scm = 0; # Peak
               sla = 0.0;
               scs = 5; # Max (100% stereo-linked to preserve 3D positional cues)
-              shpm = 0;
-              al = 0.79433; # -2.0 dBFS (~82.0 dB SPL)
-              at = 1.5;
+              shpm = 0; # off
+              al = 0.79433; # -2.0 dBFS (~82.0 dB SPL knee center)
+              at = 1.0;
               hold = 60.0;
               rt = 350.0;
               cr = 20.0;
-              kn = 0.79433; # -2.0 dB soft knee
+              kn = 0.89125; # -1.0 dB soft knee (-3.0 to -1.0 dBFS -> 81-83 dB SPL)
               mk = 1.0;
             };
           }
-          # Stage 2 (~1.4 ms latency): Hermite Wide 2x-oversampled true-peak brickwall
-          # limiter (-0.5 dBFS -> 83.5 dB SPL) catches sudden <1.5 ms transients/jumpscares.
+          # Stage 2 (~1.15 ms latency): Hermite Wide 2x-oversampled true-peak brickwall
+          # limiter (-0.5 dBFS -> 83.5 dB SPL) catches sudden <1 ms transients/jumpscares.
+          # Note: LSP clamps `at <= lk` and `rt <= 2 * lk`.
           {
             type = "lv2";
             name = "limiter";
@@ -72,10 +74,10 @@ let
               th = 0.94406; # -0.5 dBFS (~83.5 dB SPL)
               alr = 0;
               mode = 1; # Herm Wide
-              lk = 1.25;
-              at = 1.25;
-              rt = 15.0;
-              ovs = 2; # Half x2/24-bit true-peak oversampling
+              lk = 1.0;
+              at = 1.0;
+              rt = 2.0;
+              ovs = 2; # Half x2/24 bit true-peak oversampling
               slink = 100.0;
             };
           }
@@ -219,7 +221,7 @@ in
     alsa.support32Bit = true;
     pulse.enable = true;
     # Sub-8ms end-to-end audio budget @ 48 kHz: 128-sample graph quantum (2.67 ms)
-    # + ~1.4 ms LSP lookahead + 96-sample USB ALSA headroom (2.00 ms) + 1 ms USB frame.
+    # + ~1.15 ms LSP lookahead + 4.00 ms USB ALSA batch delay (128 headroom + 64 half-period) = ~7.82 ms.
     extraConfig = {
       pipewire."10-low-latency"."context.properties" = {
         "default.clock.rate" = 48000;
@@ -262,7 +264,7 @@ in
               "node.description" = "BlackShark V2 Pro PS 2.4 Raw";
               "priority.session" = 0;
               "api.alsa.period-size" = 128; # 2.67 ms @ 48 kHz (default 512 = 10.67 ms)
-              "api.alsa.headroom" = 96; # 2.00 ms (2 USB full-speed frames; default 512 = 10.67 ms)
+              "api.alsa.headroom" = 128; # 2.67 ms + 1.33 ms USB batch half-period = 4.00 ms
               "dither.method" = "wannamaker3"; # Shaped dither for 16-bit USB DAC at -20.1 dB
               "channelmix.min-volume" = 0.0989; # 10^(-20.1/20): 104.1 dB max SPL -> 84 dB SPL
               "channelmix.max-volume" = 0.0989;
@@ -427,7 +429,19 @@ in
       ];
     };
   };
-  services.udev.packages = [ pkgs.media-player-info ];
+  services.udev = {
+    packages = [ pkgs.media-player-info ];
+    # BlackShark V2 Pro PS 2.4 adjusts volume internally on the headset while
+    # its USB HID Consumer Control interface also emits volume/mute keys to the
+    # OS; unmap those keys so the wheel stays independent of system volume
+    # (leaving Play/Pause/Next/Prev media buttons intact).
+    extraHwdb = ''
+      evdev:input:b0003v1532p1014*
+       KEYBOARD_KEY_c00e9=reserved
+       KEYBOARD_KEY_c00ea=reserved
+       KEYBOARD_KEY_c00e2=reserved
+    '';
+  };
   hardware.keyboard.uhk.enable = true;
 
   services.dbus.packages = with pkgs.kdePackages; [
