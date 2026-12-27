@@ -142,6 +142,7 @@ in
     enable = lib.mkDefault true;
     powerOnBoot = true;
   };
+  hardware.i2c.enable = true;
   services.upower.enable = lib.mkDefault true;
   services.power-profiles-daemon.enable = lib.mkDefault true;
   # Start upowerd and power-profiles-daemon eagerly during boot (upstream's
@@ -368,6 +369,7 @@ in
     grim
     slurp
     brightnessctl
+    ddcutil
     playerctl
     wireplumber
     libnotify

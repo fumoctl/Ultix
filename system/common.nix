@@ -205,6 +205,7 @@
       "users"
       "networkmanager"
       "video"
+      "i2c"
       "audio"
       "input"
       "kvm"

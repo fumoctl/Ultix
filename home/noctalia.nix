@@ -189,6 +189,8 @@ in
 
       location.auto_locate = true;
 
+      brightness.enable_ddcutil = true;
+
       weather = {
         enabled = true;
         unit = "metric";
