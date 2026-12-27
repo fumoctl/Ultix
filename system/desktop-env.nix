@@ -25,6 +25,108 @@ let
         cp -r "${pkgs.kdePackages.plasma-workspace}/share/desktop-directories" \
           "$out/share/desktop-directories"
       '';
+
+  blacksharkLimiterGraph = pkgs.writeText "blackshark-limiter.json" (
+    builtins.toJSON {
+      "node.description" = "BlackShark V2 Pro PS 2.4";
+      "media.name" = "BlackShark V2 Pro PS 2.4";
+      "filter.graph" = {
+        nodes = [
+          # Stage 1 (0 ms latency): Peak+Hold ceiling leveler (+20.1 dB input gain,
+          # -2.0 dBFS threshold, 60 ms hold + 350 ms release) holds gain steady across
+          # bass cycles so vocals/treble don't pick up wave-cycle IMD grain.
+          {
+            type = "lv2";
+            name = "leveler";
+            plugin = "http://lsp-plug.in/plugins/lv2/compressor_stereo";
+            control = {
+              enabled = 1;
+              g_in = 10.1158; # +20.1 dB: cancels raw sink's -20.1 dB below threshold
+              g_out = 1.0;
+              cm = 0; # Downward
+              sct = 0; # Feed-forward
+              scm = 0; # Peak
+              sla = 0.0;
+              scs = 5; # Max (100% stereo-linked to preserve 3D positional cues)
+              shpm = 0;
+              al = 0.79433; # -2.0 dBFS (~82.0 dB SPL)
+              at = 1.5;
+              hold = 60.0;
+              rt = 350.0;
+              cr = 20.0;
+              kn = 0.79433; # -2.0 dB soft knee
+              mk = 1.0;
+            };
+          }
+          # Stage 2 (~1.4 ms latency): Hermite Wide 2x-oversampled true-peak brickwall
+          # limiter (-0.5 dBFS -> 83.5 dB SPL) catches sudden <1.5 ms transients/jumpscares.
+          {
+            type = "lv2";
+            name = "limiter";
+            plugin = "http://lsp-plug.in/plugins/lv2/limiter_stereo";
+            control = {
+              enabled = 1;
+              boost = 0;
+              g_in = 1.0;
+              g_out = 1.0;
+              th = 0.94406; # -0.5 dBFS (~83.5 dB SPL)
+              alr = 0;
+              mode = 1; # Herm Wide
+              lk = 1.25;
+              at = 1.25;
+              rt = 15.0;
+              ovs = 2; # Half x2/24-bit true-peak oversampling
+              slink = 100.0;
+            };
+          }
+        ];
+        links = [
+          {
+            output = "leveler:out_l";
+            input = "limiter:in_l";
+          }
+          {
+            output = "leveler:out_r";
+            input = "limiter:in_r";
+          }
+        ];
+        inputs = [
+          "leveler:in_l"
+          "leveler:in_r"
+        ];
+        outputs = [
+          "limiter:out_l"
+          "limiter:out_r"
+        ];
+      };
+      "audio.channels" = 2;
+      "audio.position" = [
+        "FL"
+        "FR"
+      ];
+      "capture.props" = {
+        "node.name" = "effect_input.blackshark_v2_pro";
+        "node.nick" = "BlackShark V2 Pro PS 2.4";
+        "media.class" = "Audio/Sink";
+        "device.api" = "dsp";
+        "device.icon-name" = "audio-headset-analog-usb";
+        "node.virtual" = false;
+        "priority.session" = 1109;
+        "state.default-volume" = 0.125;
+      };
+      "playback.props" = {
+        "node.name" = "effect_output.blackshark_v2_pro";
+        "target.object" = "alsa_output.blackshark_v2_pro.raw";
+        "node.passive" = true;
+        "node.dont-fallback" = true;
+        "node.dont-move" = true;
+        "state.restore-props" = false;
+        "state.restore-target" = false;
+        "channelmix.min-volume" = 1.0;
+        "channelmix.max-volume" = 1.0;
+      };
+    }
+  );
 in
 {
   imports = [
@@ -116,25 +218,67 @@ in
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
+    # Sub-8ms end-to-end audio budget @ 48 kHz: 128-sample graph quantum (2.67 ms)
+    # + ~1.4 ms LSP lookahead + 96-sample USB ALSA headroom (2.00 ms) + 1 ms USB frame.
+    extraConfig = {
+      pipewire."10-low-latency"."context.properties" = {
+        "default.clock.rate" = 48000;
+        "default.clock.quantum" = 128;
+        "default.clock.min-quantum" = 64;
+        "default.clock.max-quantum" = 1024;
+      };
+      pipewire-pulse."10-low-latency"."pulse.properties" = {
+        "pulse.min.req" = "128/48000";
+        "pulse.min.frag" = "128/48000";
+        "pulse.min.quantum" = "128/48000";
+      };
+    };
     # BlackShark V2 Pro PS 2.4 (USB1532:1014) has a broken USB HW mixer curve
-    # (volume only drops below ~5%). Software mixing fixes 0-100% scaling and
-    # caps peak output at -19.1 dB (104.1 dB RTINGS max SPL -> ~85 dB SPL).
-    wireplumber.extraConfig."51-blackshark-volume" = {
-      "monitor.alsa.rules" = [
-        {
-          matches = [ { "device.name" = "~alsa_card\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
-          actions.update-props = {
-            "api.alsa.soft-mixer" = true;
-            "api.alsa.ignore-dB" = true;
-          };
-        }
-        {
-          matches = [ { "node.name" = "~alsa_output\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
-          actions.update-props = {
-            "channelmix.max-volume" = 0.111; # 10^(-19.1/20): 104.1 dB max SPL -> 85 dB SPL
-          };
-        }
-      ];
+    # (volume only drops below ~5%). Software mixing fixes 0-100% scaling, locks
+    # the hidden 16-bit raw sink at -20.1 dB (104.1 dB RTINGS max SPL -> 84 dB SPL
+    # fail-safe) with Wannamaker noise-shaped dithering, and fronts it with a
+    # 2-stage +20.1 dB LSP leveler + true-peak limiter (~1.4 ms DSP latency).
+    wireplumber = {
+      # `node.software-dsp` loads `libpipewire-module-filter-chain` inside
+      # `wireplumber.service`, which uses its own `LV2_PATH` separate from `pipewire.service`.
+      extraLv2Packages = [ pkgs.lsp-plugins ];
+      extraConfig."51-blackshark-volume" = {
+        "wireplumber.profiles".main = {
+          "support.client-context" = "required";
+          "node.software-dsp" = "required";
+        };
+        "monitor.alsa.rules" = [
+          {
+            matches = [ { "device.name" = "~alsa_card\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
+            actions.update-props = {
+              "api.alsa.soft-mixer" = true;
+              "api.alsa.ignore-dB" = true;
+            };
+          }
+          {
+            matches = [ { "node.name" = "~alsa_output\\.usb-1532_BlackShark_V2_Pro_PS_2\\.4.*"; } ];
+            actions.update-props = {
+              "node.name" = "alsa_output.blackshark_v2_pro.raw";
+              "node.description" = "BlackShark V2 Pro PS 2.4 Raw";
+              "priority.session" = 0;
+              "api.alsa.period-size" = 128; # 2.67 ms @ 48 kHz (default 512 = 10.67 ms)
+              "api.alsa.headroom" = 96; # 2.00 ms (2 USB full-speed frames; default 512 = 10.67 ms)
+              "dither.method" = "wannamaker3"; # Shaped dither for 16-bit USB DAC at -20.1 dB
+              "channelmix.min-volume" = 0.0989; # 10^(-20.1/20): 104.1 dB max SPL -> 84 dB SPL
+              "channelmix.max-volume" = 0.0989;
+            };
+          }
+        ];
+        "node.software-dsp.rules" = [
+          {
+            matches = [ { "node.name" = "alsa_output.blackshark_v2_pro.raw"; } ];
+            actions.create-filter = {
+              filter-path = "${blacksharkLimiterGraph}";
+              hide-parent = true;
+            };
+          }
+        ];
+      };
     };
   };
 
