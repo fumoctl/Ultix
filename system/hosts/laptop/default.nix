@@ -24,17 +24,10 @@
 
   boot.loader.limine.secureBoot.enable = lib.mkDefault true;
 
-  # CachyOS Zen 4 LTO kernel (Zen 5 Ryzen AI 9 compatible; override native
-  # pahole/bash on tuxedo-drivers so pkgsLLVM doesn't rebuild pahole's closure)
+  # CachyOS Zen 4 LTO kernel (Zen 5 Ryzen AI 9 compatible)
   boot.kernelPackages =
     if pkgs ? linuxPackages_cachyos-lto-znver4 then
-      pkgs.linuxPackages_cachyos-lto-znver4.extend (
-        _final: prev: {
-          tuxedo-drivers = prev.tuxedo-drivers.override {
-            inherit (pkgs) bash pahole;
-          };
-        }
-      )
+      pkgs.linuxPackages_cachyos-lto-znver4
     else
       pkgs.linuxPackages_latest;
 
@@ -93,27 +86,6 @@
       exec "$@"
     '')
   ];
-
-  # Skip per-key RGB USB HID driver (exposes 126 `kbd_backlight*` sysfs LEDs
-  # that stall UPower, KDE Solid, and Noctalia for ~60s at login).
-  boot.blacklistedKernelModules = [ "ite_8291" ];
-
-  hardware.tuxedo-drivers.enable = true;
-
-  hardware.tuxedo-rs = {
-    enable = true;
-    tailor-gui.enable = true;
-  };
-
-  environment.persistence."/persist".directories = [ "/etc/tailord" ];
-  # Upstream tailord terminates via `std::process::abort()` on SIGTERM, and
-  # resets the ODM profile on startup when `performance_profile` is unset —
-  # ensure power-profiles-daemon starts after tailord so saved `state.ini` wins.
-  systemd.services.tailord.serviceConfig = {
-    SuccessExitStatus = "SIGABRT";
-    LimitCORE = 0;
-  };
-  systemd.services.power-profiles-daemon.after = [ "tailord.service" ];
 
   # Immediate lid-close hibernate even on AC, external displays, or right after boot/resume
   services.logind.settings.Login = {

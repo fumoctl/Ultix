@@ -158,6 +158,9 @@
           onlyofficePkg = lib.findFirst (
             p: (p.pname or p.name or "") == "onlyoffice-desktopeditors"
           ) null hmCfg.home.packages;
+          noctaliaBin = lib.getExe hmCfg.programs.noctalia.package;
+          konsoleTpl = hmCfg.programs.noctalia.settings.theme.templates.user.konsole;
+          konsoleHook = builtins.head (lib.splitString " " konsoleTpl.pre_hook);
         in
         pkgs.runCommandLocal "ultix-checks"
           {
@@ -573,6 +576,61 @@
                     ET.fromstring(txt)
                     assert expected in txt, (loc, fn, member)
             PY
+
+            # 9. Noctalia Konsole user template rendering, [General] preservation, and OSC 50 reload
+            konsoleData="$TMP/konsole-data"
+            konsoleOut="$konsoleData/konsole/noctalia.colorscheme"
+            mkdir -p "$konsoleData/konsole" "$TMP/konsole-bin" "$TMP/dev/pts"
+            : > "$TMP/dev/pts/7"
+            cat > "$TMP/konsole-bin/pgrep" <<'EOF'
+            #!${pkgs.runtimeShell}
+            case "$*" in
+              *"-x konsole") echo 4242 ;;
+              *"-P 4242") echo 4243 ;;
+            esac
+            EOF
+            cat > "$TMP/konsole-bin/ps" <<'EOF'
+            #!${pkgs.runtimeShell}
+            echo "pts/7"
+            EOF
+            chmod +x "$TMP/konsole-bin/pgrep" "$TMP/konsole-bin/ps"
+            sed "s|/dev/\\\$tty|$TMP/dev/\\\$tty|g" ${konsoleHook} > "$TMP/konsole-hook"
+            chmod +x "$TMP/konsole-hook"
+
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" \
+              --render "${konsoleTpl.input_path}:$konsoleOut" >/dev/null
+            ! grep -Fq '{{' "$konsoleOut"
+            grep -Eq '^Color=[0-9]+,[0-9]+,[0-9]+$' "$konsoleOut"
+            grep -Fxq 'Description=Noctalia' "$konsoleOut"
+
+            XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" pre
+            test ! -e "$konsoleOut.general.bak"
+
+            sed -i -e 's/^Opacity=1$/Opacity=0.85/' -e '/^Description=/d' "$konsoleOut"
+            XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" pre
+            test -f "$konsoleOut.general.bak"
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" \
+              --render "${konsoleTpl.input_path}:$konsoleOut" >/dev/null
+            PATH="$TMP/konsole-bin:$PATH" XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" post
+            test ! -e "$konsoleOut.general.bak"
+            grep -Fxq 'Opacity=0.85' "$konsoleOut"
+            grep -Fxq 'Description=Noctalia' "$konsoleOut"
+
+            : > "$TMP/dev/pts/7"
+            XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" pre
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" \
+              --render "${konsoleTpl.input_path}:$konsoleOut" >/dev/null
+            PATH="$TMP/konsole-bin:$PATH" XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" post
+            test ! -s "$TMP/dev/pts/7"
+
+            XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" pre
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" --default-mode light \
+              --render "${konsoleTpl.input_path}:$konsoleOut" >/dev/null
+            PATH="$TMP/konsole-bin:$PATH" XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" post
+            grep -Fxq 'Opacity=0.85' "$konsoleOut"
+            grep -Fxq 'Description=Noctalia' "$konsoleOut"
+            grep -Fq 'ColorScheme=noctalia-transition' "$TMP/dev/pts/7"
+            grep -Fq 'ColorScheme=noctalia' "$TMP/dev/pts/7"
 
             touch "$out"
           '';

@@ -27,6 +27,181 @@ let
         ;;
     esac
   '';
+
+  konsoleColorScheme = pkgs.writeText "noctalia.colorscheme" ''
+    [Background]
+    Color={{colors.terminal_background.default.rgb_csv}}
+
+    [BackgroundFaint]
+    Color={{colors.terminal_background.default.rgb_csv}}
+
+    [BackgroundIntense]
+    Color={{colors.terminal_background.default.rgb_csv}}
+
+    [Color0]
+    Color={{colors.terminal_normal_black.default.rgb_csv}}
+
+    [Color0Faint]
+    Color={{colors.terminal_normal_black.default.rgb_csv}}
+
+    [Color0Intense]
+    Color={{colors.terminal_bright_black.default.rgb_csv}}
+
+    [Color1]
+    Color={{colors.terminal_normal_red.default.rgb_csv}}
+
+    [Color1Faint]
+    Color={{colors.terminal_normal_red.default.rgb_csv}}
+
+    [Color1Intense]
+    Color={{colors.terminal_bright_red.default.rgb_csv}}
+
+    [Color2]
+    Color={{colors.terminal_normal_green.default.rgb_csv}}
+
+    [Color2Faint]
+    Color={{colors.terminal_normal_green.default.rgb_csv}}
+
+    [Color2Intense]
+    Color={{colors.terminal_bright_green.default.rgb_csv}}
+
+    [Color3]
+    Color={{colors.terminal_normal_yellow.default.rgb_csv}}
+
+    [Color3Faint]
+    Color={{colors.terminal_normal_yellow.default.rgb_csv}}
+
+    [Color3Intense]
+    Color={{colors.terminal_bright_yellow.default.rgb_csv}}
+
+    [Color4]
+    Color={{colors.terminal_normal_blue.default.rgb_csv}}
+
+    [Color4Faint]
+    Color={{colors.terminal_normal_blue.default.rgb_csv}}
+
+    [Color4Intense]
+    Color={{colors.terminal_bright_blue.default.rgb_csv}}
+
+    [Color5]
+    Color={{colors.terminal_normal_magenta.default.rgb_csv}}
+
+    [Color5Faint]
+    Color={{colors.terminal_normal_magenta.default.rgb_csv}}
+
+    [Color5Intense]
+    Color={{colors.terminal_bright_magenta.default.rgb_csv}}
+
+    [Color6]
+    Color={{colors.terminal_normal_cyan.default.rgb_csv}}
+
+    [Color6Faint]
+    Color={{colors.terminal_normal_cyan.default.rgb_csv}}
+
+    [Color6Intense]
+    Color={{colors.terminal_bright_cyan.default.rgb_csv}}
+
+    [Color7]
+    Color={{colors.terminal_normal_white.default.rgb_csv}}
+
+    [Color7Faint]
+    Color={{colors.terminal_normal_white.default.rgb_csv}}
+
+    [Color7Intense]
+    Color={{colors.terminal_bright_white.default.rgb_csv}}
+
+    [Foreground]
+    Color={{colors.terminal_foreground.default.rgb_csv}}
+
+    [ForegroundFaint]
+    Color={{colors.terminal_foreground.default.rgb_csv}}
+
+    [ForegroundIntense]
+    Color={{colors.terminal_foreground.default.rgb_csv}}
+
+    [General]
+    Anchor=0.5,0.5
+    Blur=false
+    ColorRandomization=false
+    Description=Noctalia
+    FillStyle=Tile
+    Opacity=1
+    Wallpaper=
+    WallpaperFlipType=NoFlip
+    WallpaperOpacity=1
+  '';
+
+  konsoleThemeHook = pkgs.writeShellScript "noctalia-konsole-hook" ''
+    set -euo pipefail
+    PATH="''${PATH:+$PATH:}${
+      lib.makeBinPath (
+        with pkgs;
+        [
+          coreutils
+          diffutils
+          gawk
+          gnugrep
+          gnused
+          procps
+        ]
+      )
+    }"
+    output="''${XDG_DATA_HOME:-$HOME/.local/share}/konsole/noctalia.colorscheme"
+    backup="''${output}.general.bak"
+    extract_general() {
+      awk '/^\[General\]$/{f=1; print; next} /^\[/{f=0} f' "$1"
+    }
+
+    case "''${1:-}" in
+      pre)
+        rm -f "$backup"
+        if [ -f "$output" ] && grep -qxF '[General]' "$output"; then
+          if [ "$(extract_general "$output")" != "$(extract_general "${konsoleColorScheme}")" ]; then
+            cp -f "$output" "$backup"
+          fi
+        fi
+        ;;
+      post)
+        [ -f "$output" ] || exit 1
+        changed=1
+        if [ -f "$backup" ]; then
+          general="$(extract_general "$backup")"
+          if ! printf '%s\n' "$general" | grep -q '^Description='; then
+            general="$general"$'\nDescription=Noctalia'
+          fi
+          sed -i --follow-symlinks '/^\[General\]$/,$ d' "$output"
+          printf '%s\n' "$general" >> "$output"
+          if cmp -s "$output" "$backup"; then
+            changed=0
+          fi
+          rm -f "$backup"
+        fi
+
+        if [ "$changed" -eq 1 ]; then
+          uid="$(id -u)"
+          ttys=()
+          for kpid in $(pgrep -u "$uid" -x konsole 2>/dev/null || true); do
+            for child in $(pgrep -u "$uid" -P "$kpid" 2>/dev/null || true); do
+              tty="$(ps -o tty= -p "$child" 2>/dev/null | tr -d ' ' || true)"
+              case "$tty" in
+                pts/*) ttys+=("/dev/$tty") ;;
+              esac
+            done
+          done
+          if [ "''${#ttys[@]}" -gt 0 ]; then
+            mapfile -t unique_ttys < <(printf '%s\n' "''${ttys[@]}" | sort -u)
+            for tty_path in "''${unique_ttys[@]}"; do
+              [ -w "$tty_path" ] && printf '\033]50;ColorScheme=noctalia-transition\a' >> "$tty_path" 2>/dev/null || true
+            done
+            sleep 0.08
+            for tty_path in "''${unique_ttys[@]}"; do
+              [ -w "$tty_path" ] && printf '\033]50;ColorScheme=noctalia\a' >> "$tty_path" 2>/dev/null || true
+            done
+          fi
+        fi
+        ;;
+    esac
+  '';
 in
 {
   imports = [
@@ -228,8 +403,14 @@ in
             "kcolorscheme"
             "umbriel"
           ];
-          enable_community_templates = true;
-          community_ids = [ "konsole" ];
+          # Local user template instead of `community_ids = [ "konsole" ]`: Noctalia fetches
+          # community templates once at startup and misses fresh autologin boots before Wi-Fi.
+          user.konsole = {
+            input_path = "${konsoleColorScheme}";
+            output_path = "$XDG_DATA_HOME/konsole/noctalia.colorscheme";
+            pre_hook = "${konsoleThemeHook} pre";
+            post_hook = "${konsoleThemeHook} post";
+          };
         };
       };
 
