@@ -16,7 +16,7 @@ A modular, flake-based NixOS Stable configuration featuring an ephemeral root fi
 ## 🌟 Features
 
 ### 🎨 Theming & Styling
-- **Pure-Nix Desktop Customization**: Entirely declarative configuration in [`home/noctalia.nix`](home/noctalia.nix) for **Noctalia** and **Umbriel**, dynamically rendering synchronized palettes across Umbriel, GTK3/GTK4 (`adw-gtk3-dark`), Qt/KDE (`KColorScheme`), and Konsole.
+- **Pure-Nix Desktop Customization**: Entirely modular declarative configuration in [`dotfiles/noctalia/`](dotfiles/noctalia/) for **Noctalia** and **Umbriel**, dynamically rendering synchronized palettes across Umbriel, GTK3/GTK4 (`adw-gtk3-dark`), Qt/KDE (`KColorScheme`), and Konsole.
 - **Display Manager**: **Noctalia Greeter** (`greetd`) configured in [`system/desktop-env.nix`](system/desktop-env.nix) with passwordless Noctalia appearance/wallpaper/monitor sync and AccountsService portrait integration.
 - **Bootloader**: Fast, lightweight **Limine** EFI bootloader (`sbctl` Secure Boot capable on both hosts).
 - **Typography & Cursors**: JetBrainsMono Nerd Font, Noto Sans/Serif CJK JP, IPA/Kochi Japanese fonts, Noto Color Emoji, and `Bibata-Modern-Ice` cursors.

@@ -161,6 +161,21 @@
           noctaliaBin = lib.getExe hmCfg.programs.noctalia.package;
           konsoleTpl = hmCfg.programs.noctalia.settings.theme.templates.user.konsole;
           konsoleHook = builtins.head (lib.splitString " " konsoleTpl.pre_hook);
+          rofiTpl = hmCfg.programs.noctalia.settings.theme.templates.user.rofi;
+          vscodiumTpl = hmCfg.programs.noctalia.settings.theme.templates.user.vscodium;
+          braveTpl = hmCfg.programs.noctalia.settings.theme.templates.user.brave;
+          themePickerPkg = lib.findFirst (
+            p: (p.pname or p.name or "") == "noctalia-theme-picker"
+          ) null hmCfg.home.packages;
+          wallpapersDir = hmCfg.home.file."Pictures/Wallpapers".source;
+          hydePalettesJson = pkgs.writeText "hyde-palettes-map.json" (
+            builtins.toJSON (
+              lib.mapAttrs' (
+                k: v:
+                lib.nameValuePair (lib.removeSuffix ".json" (lib.removePrefix "noctalia/palettes/" k)) "${v.source}"
+              ) (lib.filterAttrs (k: _: lib.hasPrefix "noctalia/palettes/" k) hmCfg.xdg.configFile)
+            )
+          );
           wpLv2Path = desktop.config.systemd.user.services.wireplumber.environment.LV2_PATH;
           blacksharkGraph =
             (builtins.head
@@ -590,7 +605,7 @@
             cat > "$TMP/konsole-bin/pgrep" <<'EOF'
             #!${pkgs.runtimeShell}
             case "$*" in
-              *"-x konsole") echo 4242 ;;
+              *"(konsole|\.konsole-wrappe)"*) echo 4242 ;;
               *"-P 4242") echo 4243 ;;
             esac
             EOF
@@ -634,8 +649,10 @@
             PATH="$TMP/konsole-bin:$PATH" XDG_DATA_HOME="$konsoleData" "$TMP/konsole-hook" post
             grep -Fxq 'Opacity=0.85' "$konsoleOut"
             grep -Fxq 'Description=Noctalia' "$konsoleOut"
-            grep -Fq 'ColorScheme=noctalia-transition' "$TMP/dev/pts/7"
-            grep -Fq 'ColorScheme=noctalia' "$TMP/dev/pts/7"
+            grep -Eq $'\033\\]10;#[0-9a-f]{6}\007' "$TMP/dev/pts/7"
+            grep -Eq $'\033\\]11;#[0-9a-f]{6}\007' "$TMP/dev/pts/7"
+            grep -Eq $'\033\\]4;0;#[0-9a-f]{6}\007' "$TMP/dev/pts/7"
+            grep -Eq $'\033\\]4;15;#[0-9a-f]{6}\007' "$TMP/dev/pts/7"
 
             # 10. BlackShark WirePlumber LV2 DSP graph port symbols, bounds, enums, and lookahead invariants
             python3 - "${wpLv2Path}" "${blacksharkGraph}" <<'PY'
@@ -678,6 +695,209 @@
             for lnk in graph["links"]:
                 assert lnk["output"] in all_out and lnk["input"] in all_in, lnk
             PY
+
+            # 11. HyDE themes bundle (12 dark/light palettes, wallpapers, thumbnails), rofi template, and theme picker
+            python3 - "${hydePalettesJson}" "${wallpapersDir}" <<'PY'
+            import json, pathlib, re, sys
+
+            palettes = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+            walls_root = pathlib.Path(sys.argv[2])
+            assert len(palettes) == 12, len(palettes)
+
+            hex_re = re.compile(r"^#[0-9a-f]{6}$")
+            ui_keys = {
+                "primary", "on_primary", "secondary", "on_secondary", "tertiary", "on_tertiary",
+                "error", "on_error", "surface", "on_surface", "surface_container",
+                "on_surface_variant", "outline_variant", "hover", "on_hover",
+            }
+            ansi_keys = {"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"}
+
+            def lum(h):
+                r, g, b = (int(h[i:i+2], 16) / 255.0 for i in (1, 3, 5))
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+            for name, ppath in palettes.items():
+                data = json.loads(pathlib.Path(ppath).read_text(encoding="utf-8"))
+                assert data["version"] == 2 and data["base"] == "HyDE", name
+                for mode in ("dark", "light"):
+                    v = data[mode]
+                    for k in ui_keys:
+                        assert hex_re.match(v[k]), (name, mode, k, v.get(k))
+                    t = v["terminal"]
+                    for k in ("background", "foreground", "cursor", "cursor_text", "selection_bg", "selection_fg"):
+                        assert hex_re.match(t[k]), (name, mode, k, t.get(k))
+                    for grp in ("normal", "bright"):
+                        for k in ansi_keys:
+                            assert hex_re.match(t[grp][k]), (name, mode, grp, k, t[grp].get(k))
+                assert lum(data["dark"]["surface"]) < 0.35, (name, data["dark"]["surface"])
+                assert lum(data["light"]["surface"]) > 0.55, (name, data["light"]["surface"])
+                wdir = walls_root / "HyDE" / name
+                assert wdir.is_dir() and any(wdir.iterdir()), name
+            PY
+
+            # Verify Noctalia itself accepts a deployed palette file via `--theme-json`
+            # and decodes our AVIF wallpapers cleanly via its libheif wrapper.
+            decayPal="$(jq -r '."Decay Green"' "${hydePalettesJson}")"
+            decayOut="$TMP/decay-vscodium.json"
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme --theme-json "$decayPal" \
+              --render "${vscodiumTpl.input_path}:$decayOut" >/dev/null
+            jq -e '.mode == "dark" and .surface == "#151720" and .primary == "#90ceaa"' "$decayOut" >/dev/null
+
+            avifOut="$TMP/avif-vscodium.json"
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${wallpapersDir}/HyDE/Tokyo Night/cat_lofi_cafe.avif" \
+              --render "${vscodiumTpl.input_path}:$avifOut" >/dev/null
+            jq -e '(.surface | test("^#[0-9a-fA-F]{6}$")) and (.primary | test("^#[0-9a-fA-F]{6}$"))' "$avifOut" >/dev/null
+
+            rofiOut="$TMP/rofi-colors.rasi"
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" \
+              --render "${rofiTpl.input_path}:$rofiOut" >/dev/null
+            ! grep -Fq '{{' "$rofiOut"
+            grep -Eq 'bg:.*#[0-9a-fA-F]{8};' "$rofiOut"
+            grep -Eq 'accent:.*#[0-9a-fA-F]{6};' "$rofiOut"
+
+            pickerHome="$TMP/picker-home"
+            mkdir -p "$pickerHome/Pictures" "$pickerHome/.config/rofi" "$TMP/picker-bin"
+            ln -s "${wallpapersDir}" "$pickerHome/Pictures/Wallpapers"
+            cp "$rofiOut" "$pickerHome/.config/rofi/noctalia.rasi"
+            cat > "$TMP/picker-bin/fake-rofi" <<'EOF'
+            #!${pkgs.runtimeShell}
+            set -euo pipefail
+            cat > "$ROFI_STDIN"
+            for a in "$@"; do
+              if [ "''${prev:-}" = "-theme" ]; then
+                cp "$a" "$ROFI_THEME_COPY"
+              fi
+              prev="$a"
+            done
+            printf '%s\n' "''${FAKE_CHOICE:-}"
+            EOF
+            cat > "$TMP/picker-bin/fake-noctalia" <<'EOF'
+            #!${pkgs.runtimeShell}
+            printf '%s\n' "$*" >> "$NOCTALIA_LOG"
+            EOF
+            chmod +x "$TMP/picker-bin/fake-rofi" "$TMP/picker-bin/fake-noctalia"
+
+            : > "$TMP/noctalia.log"
+            HOME="$pickerHome" XDG_CONFIG_HOME="$pickerHome/.config" \
+              NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
+              ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
+              FAKE_CHOICE="Graphite Mono [dark]" ${lib.getExe themePickerPkg}
+            python3 - "$TMP/rofi.in" <<'PY'
+            import pathlib, sys
+            entries = pathlib.Path(sys.argv[1]).read_bytes().splitlines()
+            assert len(entries) == 12, len(entries)
+            for row in entries:
+                label, icon = row.split(b"\x00icon\x1f", 1)
+                assert label and pathlib.Path(icon.decode()).is_file(), (label, icon)
+            PY
+            grep -Fq "bg-alt:" "$TMP/rofi.theme"
+            grep -Fxq "msg theme-mode-set dark" "$TMP/noctalia.log"
+            grep -Fxq "msg color-scheme-set custom Graphite Mono" "$TMP/noctalia.log"
+            grep -Fxq "msg config-set wallpaper.directory \"$pickerHome/Pictures/Wallpapers/HyDE/Graphite Mono\"" "$TMP/noctalia.log"
+            grep -Fq "msg wallpaper-set $pickerHome/Pictures/Wallpapers/HyDE/Graphite Mono/" "$TMP/noctalia.log"
+            grep -Fxq "msg greeter-sync" "$TMP/noctalia.log"
+
+            : > "$TMP/noctalia.log"
+            HOME="$pickerHome" XDG_CONFIG_HOME="$pickerHome/.config" \
+              NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
+              ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
+              FAKE_CHOICE="Catppuccin Latte [light]" ${lib.getExe themePickerPkg}
+            grep -Fxq "msg theme-mode-set light" "$TMP/noctalia.log"
+            grep -Fxq "msg color-scheme-set custom Catppuccin Latte" "$TMP/noctalia.log"
+
+            : > "$TMP/noctalia.log"
+            HOME="$pickerHome" XDG_CONFIG_HOME="$pickerHome/.config" \
+              NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
+              ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
+              FAKE_CHOICE="" ${lib.getExe themePickerPkg}
+            test ! -s "$TMP/noctalia.log"
+
+            # 12. VSCodium Bearded Theme + Catppuccin icon sync, missing-theme guard, idempotency, and corrupt-JSON guard
+            vscHome="$TMP/vsc-home"
+            vscState="$vscHome/.local/state/noctalia/vscodium-theme.json"
+            vscSettings="$vscHome/.config/VSCodium/User/settings.json"
+            vscExt="$vscHome/.vscode-oss/extensions/beardedbear.beardedtheme-10.1.0-universal"
+            mkdir -p "$(dirname "$vscState")" "$(dirname "$vscSettings")" "$vscExt/themes"
+
+            cat > "$vscExt/package.json" <<'EOF'
+            {
+              "contributes": {
+                "themes": [
+                  { "label": "Bearded Theme Aquarelle Hydrangea", "uiTheme": "vs-dark", "path": "./themes/hydrangea.json" },
+                  { "label": "Bearded Theme Black & Gold", "uiTheme": "vs-dark", "path": "./themes/gold.json" },
+                  { "label": "Bearded Theme Monokai Stone", "uiTheme": "vs-dark", "path": "./themes/stone.json" },
+                  { "label": "Bearded Theme Milkshake Mint", "uiTheme": "hc-black", "path": "./themes/mint.json" },
+                  { "label": "Bearded Theme Vivid Light", "uiTheme": "vs", "path": "./themes/vlight.json" },
+                  { "label": "Bearded Theme Missing", "uiTheme": "vs-dark", "path": "./themes/missing.json" }
+                ]
+              }
+            }
+            EOF
+            printf '{"colors":{"editor.background":"#22273c","button.background":"#6394f180"}}\n' > "$vscExt/themes/hydrangea.json"
+            printf '{"colors":{"editor.background":"#111418","button.background":"#c7910c80"}}\n' > "$vscExt/themes/gold.json"
+            printf '{"colors":{"editor.background":"#2a2d33","button.background":"#9aa2a680"}}\n' > "$vscExt/themes/stone.json"
+            printf '{"colors":{"editor.background":"#edf3ee","button.background":"#2a9b7d80"}}\n' > "$vscExt/themes/mint.json"
+            printf '{"colors":{"editor.background":"#f4f4f4","button.background":"#7e7e7e80"}}\n' > "$vscExt/themes/vlight.json"
+
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme "${./dotfiles/.fumoctl.jpg}" \
+              --render "${vscodiumTpl.input_path}:$vscState" >/dev/null
+            jq -e '(.mode == "dark" or .mode == "light") and (.surface | test("^#[0-9a-fA-F]{6}$")) and (.primary | test("^#[0-9a-fA-F]{6}$"))' "$vscState" >/dev/null
+
+            cat > "$vscSettings" <<'EOF'
+            {
+                "git.autofetch": true,
+                "workbench.colorTheme": "Old",
+                "workbench.iconTheme": "old"
+            }
+            EOF
+            # Dark Tokyo Night -> Aquarelle Hydrangea + catppuccin-macchiato icons
+            printf '{"mode":"dark","surface":"#24283b","primary":"#7aa2f7"}\n' > "$vscState"
+            XDG_STATE_HOME="$vscHome/.local/state" VSCODIUM_SETTINGS="$vscSettings" VSCODIUM_EXTENSIONS_DIR="$vscHome/.vscode-oss/extensions" ${vscodiumTpl.post_hook}
+            jq -e '."git.autofetch" == true and ."workbench.colorTheme" == "Bearded Theme Aquarelle Hydrangea" and ."workbench.iconTheme" == "catppuccin-macchiato"' "$vscSettings" >/dev/null
+
+            # Idempotent: unchanged mtime on repeat run
+            mtime1="$(stat -c '%Y.%y' "$vscSettings")"
+            XDG_STATE_HOME="$vscHome/.local/state" VSCODIUM_SETTINGS="$vscSettings" VSCODIUM_EXTENSIONS_DIR="$vscHome/.vscode-oss/extensions" ${vscodiumTpl.post_hook}
+            test "$mtime1" = "$(stat -c '%Y.%y' "$vscSettings")"
+
+            # Dark Edge Runner -> Black & Gold + catppuccin-mocha icons
+            printf '{"mode":"dark","surface":"#000000","primary":"#fada16"}\n' > "$vscState"
+            XDG_STATE_HOME="$vscHome/.local/state" VSCODIUM_SETTINGS="$vscSettings" VSCODIUM_EXTENSIONS_DIR="$vscHome/.vscode-oss/extensions" ${vscodiumTpl.post_hook}
+            jq -e '."workbench.colorTheme" == "Bearded Theme Black & Gold" and ."workbench.iconTheme" == "catppuccin-mocha"' "$vscSettings" >/dev/null
+
+            # Light Decay Green -> Milkshake Mint (luminance-classified despite hc-black uiTheme) + catppuccin-latte icons
+            printf '{"mode":"light","surface":"#eeeff1","primary":"#459c69"}\n' > "$vscState"
+            XDG_STATE_HOME="$vscHome/.local/state" VSCODIUM_SETTINGS="$vscSettings" VSCODIUM_EXTENSIONS_DIR="$vscHome/.vscode-oss/extensions" ${vscodiumTpl.post_hook}
+            jq -e '."workbench.colorTheme" == "Bearded Theme Milkshake Mint" and ."workbench.iconTheme" == "catppuccin-latte"' "$vscSettings" >/dev/null
+
+            # Corrupt settings.json guard: fail without modifying file
+            printf '{broken\n' > "$vscSettings"
+            cp "$vscSettings" "$TMP/vsc-broken.orig"
+            if XDG_STATE_HOME="$vscHome/.local/state" VSCODIUM_SETTINGS="$vscSettings" VSCODIUM_EXTENSIONS_DIR="$vscHome/.vscode-oss/extensions" ${vscodiumTpl.post_hook} 2>/dev/null; then
+              exit 1
+            fi
+            cmp -s "$vscSettings" "$TMP/vsc-broken.orig"
+
+            # 13. Brave BrowserThemeColor managed policy template rendering, in-place sync, and idempotency
+            braveState="$TMP/brave-state/noctalia/brave-theme.json"
+            bravePolicy="$TMP/brave-policy.json"
+            mkdir -p "$(dirname "$braveState")"
+            printf '{}\n' > "$bravePolicy"
+            braveInode="$(stat -c '%i' "$bravePolicy")"
+
+            HOME="$TMP/noctalia-home" ${noctaliaBin} theme --theme-json "$decayPal" \
+              --render "${braveTpl.input_path}:$braveState" >/dev/null
+            jq -e '.BrowserThemeColor == "#151720"' "$braveState" >/dev/null
+            XDG_STATE_HOME="$TMP/brave-state" BRAVE_THEME_POLICY="$bravePolicy" ${braveTpl.post_hook}
+            jq -e '.BrowserThemeColor == "#151720"' "$bravePolicy" >/dev/null
+            test "$(stat -c '%i' "$bravePolicy")" = "$braveInode"
+
+            bmtime="$(stat -c '%Y.%y' "$bravePolicy")"
+            XDG_STATE_HOME="$TMP/brave-state" BRAVE_THEME_POLICY="$bravePolicy" ${braveTpl.post_hook}
+            test "$bmtime" = "$(stat -c '%Y.%y' "$bravePolicy")"
+
+            # Missing/unwritable policy file exits 0 cleanly
+            XDG_STATE_HOME="$TMP/brave-state" BRAVE_THEME_POLICY="$TMP/missing-policy.json" ${braveTpl.post_hook}
 
             touch "$out"
           '';
