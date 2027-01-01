@@ -177,10 +177,12 @@ in
   };
 
   # Seed AccountsService portrait for `fumoctl` so `noctalia-greeter` displays
-  # it on the login screen (`greeter` cannot traverse `0700` /home/fumoctl).
+  # it on the login screen (`greeter` cannot traverse `0700` /home/fumoctl), and
+  # pre-create a user-writable Brave managed policy file for live theme reloads.
   systemd.tmpfiles.rules = [
     "L+ /var/lib/AccountsService/icons/fumoctl - - - - ${../dotfiles/.fumoctl.jpg}"
     "f /var/lib/AccountsService/users/fumoctl 0600 root root - [User]\\nIcon=/var/lib/AccountsService/icons/fumoctl\\n"
+    "f /etc/brave/policies/managed/noctalia-theme.json 0644 fumoctl fumoctl - {}\\n"
   ];
 
   # GNOME Keyring: secret service (libsecret) + PKCS#11, DBus-activated and

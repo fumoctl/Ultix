@@ -1,7 +1,7 @@
 {
   imports = [
     ./secrets.nix
-    ./noctalia.nix
+    ../dotfiles/noctalia
     ./shell.nix
     ./apps.nix
     ./flatpak.nix
