@@ -19,14 +19,10 @@
         "clipboard"
         "network"
         "bluetooth"
-        "mirror"
-        "theme_mode"
-        "theme_picker"
-        "wallpaper"
         "volume"
         "brightness"
         "battery"
-        "control-center"
+        "quick_menu"
       ];
       font_family = "Inconsolata LGC";
       font_weight = 500;
@@ -38,17 +34,13 @@
     widget = {
       active_window = {
         capsule = true;
-        font_scale = 1.1;
+        font_scale = 1.25;
         icon_size = 20;
         max_length = 800;
       };
       audio_visualizer = {
         scale = 1.4;
         width = 60;
-      };
-      "control-center" = {
-        glyph = "brand-zhihu";
-        scale = 1.25;
       };
       media = {
         hide_artist = true;
@@ -62,27 +54,22 @@
         show_label = false;
       };
       spacer_2.type = "spacer";
+      quick_menu = {
+        type = "custom_button";
+        glyph = "brand-zhihu";
+        tooltip = "Theme, Wallpaper & Mirror";
+        scale = 1.25;
+      };
       volume = {
+        font_scale = 1.15;
         glyph = "volume";
         scale = 1.1;
       };
-      mirror = {
-        type = "fumoctl/portal-screen-mirror:mirror";
-        scale = 1.05;
-      };
-      theme_mode.scale = 1.1;
-      theme_picker = {
-        type = "custom_button";
-        glyph = "palette";
-        tooltip = "HyDE Theme Picker";
-        scale = 1.1;
-      };
-      wallpaper = {
-        glyph = "photo";
-        scale = 1.1;
-      };
       battery.scale = 1.1;
-      brightness.scale = 1.1;
+      brightness = {
+        font_scale = 1.15;
+        scale = 1.1;
+      };
       clipboard.scale = 1.1;
       notifications.scale = 1.1;
       tray.scale = 1.1;

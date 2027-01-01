@@ -167,6 +167,11 @@
           themePickerPkg = lib.findFirst (
             p: (p.pname or p.name or "") == "noctalia-theme-picker"
           ) null hmCfg.home.packages;
+          quickMenuPkg = lib.findFirst (
+            p: (p.pname or p.name or "") == "noctalia-quick-menu"
+          ) null hmCfg.home.packages;
+          noctaliaConfigFile = hmCfg.xdg.configFile."noctalia/config.toml".source;
+          umbrielConfigFile = hmCfg.xdg.configFile."umbriel/config.toml".source;
           wallpapersDir = hmCfg.home.file."Pictures/Wallpapers".source;
           hydePalettesJson = pkgs.writeText "hyde-palettes-map.json" (
             builtins.toJSON (
@@ -755,6 +760,23 @@
             grep -Eq 'bg:.*#[0-9a-fA-F]{8};' "$rofiOut"
             grep -Eq 'accent:.*#[0-9a-fA-F]{6};' "$rofiOut"
 
+            # Verify bar layout (quick_menu replaces control-center slot, tuned font scales) and rofi layer blur rule
+            python3 - "${noctaliaConfigFile}" "${umbrielConfigFile}" <<'PY'
+            import pathlib, tomllib, sys
+            cfg = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+            umb = tomllib.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+            bar_end = cfg["bar"]["default"]["end"]
+            assert bar_end[-1] == "quick_menu", bar_end
+            for hidden in ("control-center", "mirror", "theme_mode", "theme_picker", "wallpaper"):
+                assert hidden not in bar_end, hidden
+            assert cfg["widget"]["quick_menu"]["glyph"] == "brand-zhihu"
+            assert cfg["widget"]["active_window"]["font_scale"] == 1.25
+            assert cfg["widget"]["volume"]["font_scale"] == 1.15
+            assert cfg["widget"]["brightness"]["font_scale"] == 1.15
+            rofi_rules = [r for r in umb["layer_rule"] if r.get("match", {}).get("namespace") == "^rofi$"]
+            assert len(rofi_rules) == 1 and rofi_rules[0]["blur_optimized"] is False and rofi_rules[0]["blur_ignore_alpha"] >= 0.5, rofi_rules
+            PY
+
             pickerHome="$TMP/picker-home"
             mkdir -p "$pickerHome/Pictures" "$pickerHome/.config/rofi" "$TMP/picker-bin"
             ln -s "${wallpapersDir}" "$pickerHome/Pictures/Wallpapers"
@@ -810,6 +832,35 @@
               NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
               ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
               FAKE_CHOICE="" ${lib.getExe themePickerPkg}
+            test ! -s "$TMP/noctalia.log"
+
+            cat > "$TMP/picker-bin/fake-theme-picker" <<'EOF'
+            #!${pkgs.runtimeShell}
+            printf 'theme-picker\n' >> "$NOCTALIA_LOG"
+            EOF
+            chmod +x "$TMP/picker-bin/fake-theme-picker"
+            for pair in \
+              "HyDE Theme|theme-picker" \
+              "Wallpaper|msg panel-toggle wallpaper" \
+              "Toggle Light / Dark|msg theme-mode-toggle" \
+              "Screen Mirror|msg panel-toggle fumoctl/portal-screen-mirror:controls"; do
+              label="''${pair%%|*}"
+              expected="''${pair#*|}"
+              : > "$TMP/noctalia.log"
+              HOME="$pickerHome" XDG_CONFIG_HOME="$pickerHome/.config" \
+                NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
+                NOCTALIA_THEME_PICKER_BIN="$TMP/picker-bin/fake-theme-picker" \
+                ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
+                FAKE_CHOICE="$label" ${lib.getExe quickMenuPkg}
+              grep -Fxq "$expected" "$TMP/noctalia.log"
+            done
+            grep -Fq "bg-alt:" "$TMP/rofi.theme"
+            : > "$TMP/noctalia.log"
+            HOME="$pickerHome" XDG_CONFIG_HOME="$pickerHome/.config" \
+              NOCTALIA_ROFI_BIN="$TMP/picker-bin/fake-rofi" NOCTALIA_BIN="$TMP/picker-bin/fake-noctalia" \
+              NOCTALIA_THEME_PICKER_BIN="$TMP/picker-bin/fake-theme-picker" \
+              ROFI_STDIN="$TMP/rofi.in" ROFI_THEME_COPY="$TMP/rofi.theme" NOCTALIA_LOG="$TMP/noctalia.log" \
+              FAKE_CHOICE="" ${lib.getExe quickMenuPkg}
             test ! -s "$TMP/noctalia.log"
 
             # 12. VSCodium Bearded Theme + Catppuccin icon sync, missing-theme guard, idempotency, and corrupt-JSON guard

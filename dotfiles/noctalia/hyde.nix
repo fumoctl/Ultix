@@ -264,11 +264,108 @@ let
     done < "$manifest"
     [ "$matched" -eq 1 ]
   '';
+
+  rofiMenuTheme = pkgs.writeText "noctalia-quick-menu.rasi" ''
+    configuration {
+        modi: "dmenu";
+        show-icons: false;
+        font: "Inconsolata LGC 11";
+    }
+
+    * {
+        bg: #1a1b26e6;
+        bg-alt: #24283bf0;
+        fg: #c0caf5;
+        fg-muted: #9aa5ce;
+        accent: #7aa2f7;
+        accent-fg: #16161e;
+        border-col: #353d57;
+    }
+
+    window {
+        location: northeast;
+        anchor: northeast;
+        x-offset: 12px;
+        y-offset: 8px;
+        width: 260px;
+        border: 2px;
+        border-color: @border-col;
+        border-radius: 14px;
+        background-color: @bg;
+        padding: 10px;
+    }
+
+    mainbox {
+        background-color: transparent;
+        children: [ listview ];
+    }
+
+    listview {
+        background-color: transparent;
+        columns: 1;
+        lines: 4;
+        spacing: 6px;
+        cycle: true;
+        fixed-height: false;
+    }
+
+    element {
+        background-color: @bg-alt;
+        border-radius: 8px;
+        padding: 9px 12px;
+    }
+
+    element selected.normal {
+        background-color: @accent;
+    }
+
+    element-text {
+        background-color: transparent;
+        text-color: @fg;
+    }
+
+    element-text selected.normal {
+        text-color: @accent-fg;
+    }
+  '';
+
+  quickMenu = pkgs.writeShellScriptBin "noctalia-quick-menu" ''
+    set -euo pipefail
+    rofi_bin="''${NOCTALIA_ROFI_BIN:-${rofiBin}}"
+    noctalia_bin="''${NOCTALIA_BIN:-${noctaliaBin}}"
+    theme_picker_bin="''${NOCTALIA_THEME_PICKER_BIN:-${lib.getExe themePicker}}"
+    colors_rasi="''${XDG_CONFIG_HOME:-$HOME/.config}/rofi/noctalia.rasi"
+
+    theme_args=(-theme "${rofiMenuTheme}")
+    if [ -r "$colors_rasi" ]; then
+      merged_rasi="$(mktemp --suffix=.rasi)"
+      trap 'rm -f "$merged_rasi"' EXIT
+      cat "${rofiMenuTheme}" "$colors_rasi" > "$merged_rasi"
+      theme_args=(-theme "$merged_rasi")
+    fi
+
+    choice="$(
+      printf '%s\n' \
+        "HyDE Theme" \
+        "Wallpaper" \
+        "Toggle Light / Dark" \
+        "Screen Mirror" | "$rofi_bin" -dmenu -i -p "Quick Menu" "''${theme_args[@]}" || true
+    )"
+    case "$choice" in
+      "HyDE Theme") exec "$theme_picker_bin" ;;
+      "Wallpaper") exec "$noctalia_bin" msg panel-toggle wallpaper ;;
+      "Toggle Light / Dark") exec "$noctalia_bin" msg theme-mode-toggle ;;
+      "Screen Mirror") exec "$noctalia_bin" msg panel-toggle fumoctl/portal-screen-mirror:controls ;;
+      "") exit 0 ;;
+      *) exit 1 ;;
+    esac
+  '';
 in
 {
   home.packages = [
     pkgs.rofi
     themePicker
+    quickMenu
   ];
 
   home.file."Pictures/Wallpapers".source = ../Wallpapers;
@@ -288,7 +385,7 @@ in
     t: "${config.xdg.configFile."noctalia/palettes/${t.name}.json".source}"
   ) hydeThemes;
 
-  programs.noctalia.settings.widget.theme_picker.actions.left = "exec ${lib.getExe themePicker}";
+  programs.noctalia.settings.widget.quick_menu.actions.left = "exec ${lib.getExe quickMenu}";
 
   programs.umbriel.settings.keybinds."Mod+Shift+W" = {
     action = "spawn ${lib.getExe themePicker}";

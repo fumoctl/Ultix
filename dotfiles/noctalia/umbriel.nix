@@ -229,8 +229,12 @@ in
           blur = true;
         }
         {
+          # Rofi (click-to-exit) maps a fullscreen transparent layer surface over windows,
+          # so ignore alpha=0 pixels and disable wallpaper-only optimized blur.
           match.namespace = "^rofi$";
           blur = true;
+          blur_ignore_alpha = 0.5;
+          blur_optimized = false;
         }
       ];
 
