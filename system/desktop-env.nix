@@ -118,17 +118,125 @@ let
       };
       "playback.props" = {
         "node.name" = "effect_output.blackshark_v2_pro";
+        "media.name" = "BlackShark V2 Pro PS 2.4 Knob";
         "target.object" = "alsa_output.blackshark_v2_pro.raw";
         "node.passive" = true;
         "node.dont-fallback" = true;
         "node.dont-move" = true;
-        "state.restore-props" = false;
+        "state.restore-props" = true;
         "state.restore-target" = false;
-        "channelmix.min-volume" = 1.0;
+        "channelmix.min-volume" = 0.0;
         "channelmix.max-volume" = 1.0;
       };
     }
   );
+
+  # When linked to its 2.4 GHz USB dongle, the BlackShark V2 Pro PS 2.4 forwards
+  # earcup wheel turns over USB HID instead of attenuating internally. Reading
+  # its hidden evdev node directly drives `effect_output` (0-100% of the 90 dB
+  # ceiling, post-limiter) independently of OS/Noctalia system volume.
+  blacksharkKnob = pkgs.writeScript "blackshark-knob" ''
+    #!${lib.getExe pkgs.python3} -u
+    import glob, os, re, select, struct, subprocess, time
+
+    DEV_GLOB = os.environ.get(
+        "BLACKSHARK_DEV_GLOB",
+        "/dev/input/by-id/usb-1532_BlackShark_V2_Pro_PS_2.4_*-event-if03",
+    )
+    ONCE = os.environ.get("BLACKSHARK_ONCE") == "1"
+    EVENT = struct.Struct("llHHi")
+    MEDIA = {163: "next", 164: "play-pause", 165: "previous", 166: "stop"}
+    node_id, last_lookup = None, 0.0
+
+
+    def get_node_id(force=False):
+        global node_id, last_lookup
+        now = time.monotonic()
+        if not force and node_id and (now - last_lookup) < 2.0:
+            return node_id
+        res = subprocess.run(
+            ["pw-cli", "info", "effect_output.blackshark_v2_pro"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        m = re.search(r"^\s*id:\s*(\d+)\b", res.stdout, re.M)
+        node_id = m.group(1) if m else None
+        last_lookup = now
+        return node_id
+
+
+    def wpctl(subcmd, *args, flags=()):
+        nid = get_node_id()
+        if not nid:
+            return
+        if subprocess.run(["wpctl", subcmd, *flags, nid, *args], stderr=subprocess.DEVNULL).returncode != 0:
+            nid = get_node_id(force=True)
+            if nid:
+                subprocess.run(["wpctl", subcmd, *flags, nid, *args], stderr=subprocess.DEVNULL)
+
+
+    while True:
+        paths = sorted(glob.glob(DEV_GLOB))
+        if not paths:
+            if ONCE:
+                break
+            time.sleep(2.0)
+            continue
+        fd = None
+        try:
+            fd = os.open(paths[0], os.O_RDONLY | os.O_NONBLOCK)
+            while True:
+                if not select.select([fd], [], [])[0]:
+                    continue
+                t0 = time.monotonic()
+                delta, mute_toggle, media_cmds, eof = 0, False, [], False
+                while True:
+                    try:
+                        buf = os.read(fd, EVENT.size * 64)
+                    except BlockingIOError:
+                        if (time.monotonic() - t0) < 0.04 and select.select([fd], [], [], 0.015)[0]:
+                            continue
+                        break
+                    if not buf:
+                        eof = True
+                        break
+                    for i in range(0, len(buf) - (len(buf) % EVENT.size), EVENT.size):
+                        _, _, etype, code, val = EVENT.unpack_from(buf, i)
+                        if etype != 1 or val not in (1, 2):
+                            continue
+                        if code == 115:
+                            delta += 2
+                        elif code == 114:
+                            delta -= 2
+                        elif val == 1 and code == 113:
+                            mute_toggle = True
+                        elif val == 1 and code in MEDIA:
+                            media_cmds.append(MEDIA[code])
+                if mute_toggle:
+                    wpctl("set-mute", "toggle")
+                if delta > 0:
+                    wpctl("set-mute", "0")
+                    wpctl("set-volume", f"{delta}%+", flags=("-l", "1.0"))
+                elif delta < 0:
+                    wpctl("set-volume", f"{-delta}%-", flags=("-l", "1.0"))
+                for cmd in media_cmds:
+                    subprocess.run(["playerctl", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if eof:
+                    break
+        except OSError:
+            node_id = None
+            if not ONCE:
+                time.sleep(1.0)
+        finally:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        if ONCE:
+            break
+  '';
 in
 {
   imports = [
@@ -433,15 +541,11 @@ in
   };
   services.udev = {
     packages = [ pkgs.media-player-info ];
-    # BlackShark V2 Pro PS 2.4 adjusts volume internally on the headset while
-    # its USB HID Consumer Control interface also emits volume/mute keys to the
-    # OS; unmap those keys so the wheel stays independent of system volume
-    # (leaving Play/Pause/Next/Prev media buttons intact).
-    extraHwdb = ''
-      evdev:input:b0003v1532p1014*
-       KEYBOARD_KEY_c00e9=reserved
-       KEYBOARD_KEY_c00ea=reserved
-       KEYBOARD_KEY_c00e2=reserved
+    # Hide the BlackShark dongle's HID Consumer Control interface from
+    # libinput/Umbriel so the earcup wheel never touches OS system volume, and
+    # grant seat read access (`uaccess`) for `blackshark-knob.service`.
+    extraRules = ''
+      SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="1014", ENV{LIBINPUT_IGNORE_DEVICE}="1", TAG+="uaccess"
     '';
   };
   hardware.keyboard.uhk.enable = true;
@@ -487,6 +591,27 @@ in
       rm -fv "''${XDG_CACHE_HOME:-$HOME/.cache}/ksycoca"*
       XDG_MENU_PREFIX="umbriel-" ${pkgs.kdePackages.kservice}/bin/kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
     '';
+  };
+
+  systemd.user.services.blackshark-knob = {
+    description = "Independent post-limiter headset volume daemon for BlackShark V2 Pro";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [
+      "graphical-session.target"
+      "pipewire.service"
+      "wireplumber.service"
+    ];
+    path = [
+      pkgs.pipewire
+      pkgs.wireplumber
+      pkgs.playerctl
+    ];
+    serviceConfig = {
+      ExecStart = "${blacksharkKnob}";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
   };
 
   environment.systemPackages = with pkgs; [

@@ -186,6 +186,7 @@
             (builtins.head
               desktop.config.services.pipewire.wireplumber.extraConfig."51-blackshark-volume"."node.software-dsp.rules"
             ).actions.create-filter.filter-path;
+          blacksharkKnobBin = desktop.config.systemd.user.services.blackshark-knob.serviceConfig.ExecStart;
         in
         pkgs.runCommandLocal "ultix-checks"
           {
@@ -949,6 +950,75 @@
 
             # Missing/unwritable policy file exits 0 cleanly
             XDG_STATE_HOME="$TMP/brave-state" BRAVE_THEME_POLICY="$TMP/missing-policy.json" ${braveTpl.post_hook}
+
+            # 14. blackshark-knob HID wheel coalescing, stale node-ID recovery, mute/media forwarding, and EOF handling
+            mkdir -p "$TMP/knob-bin" "$TMP/knob-dev"
+            mkfifo "$TMP/knob-dev/usb-1532_BlackShark_V2_Pro_PS_2.4_test-event-if03"
+            printf '57\n' > "$TMP/pw-id"
+            cat > "$TMP/knob-bin/pw-cli" <<'EOF'
+            #!${pkgs.runtimeShell}
+            test "$1" = "info" && test "$2" = "effect_output.blackshark_v2_pro"
+            echo "remote 0: error id:80 res:-2: no global 84" >&2
+            printf '\tid: %s\n\ttype: PipeWire:Interface:Node/3\n' "$(cat "$PW_ID_FILE")"
+            EOF
+            cat > "$TMP/knob-bin/wpctl" <<'EOF'
+            #!${pkgs.runtimeShell}
+            cur="$(cat "$PW_ID_FILE")"
+            case " $* " in
+              *" $cur "*) printf '%s\n' "$*" >> "$WPCTL_LOG"; exit 0 ;;
+              *) exit 1 ;;
+            esac
+            EOF
+            cat > "$TMP/knob-bin/playerctl" <<'EOF'
+            #!${pkgs.runtimeShell}
+            printf '%s\n' "$*" >> "$PLAYERCTL_LOG"
+            EOF
+            chmod +x "$TMP/knob-bin/pw-cli" "$TMP/knob-bin/wpctl" "$TMP/knob-bin/playerctl"
+
+            : > "$TMP/wpctl.log"
+            : > "$TMP/playerctl.log"
+            PW_ID_FILE="$TMP/pw-id" WPCTL_LOG="$TMP/wpctl.log" PLAYERCTL_LOG="$TMP/playerctl.log" \
+              BLACKSHARK_DEV_GLOB="$TMP/knob-dev/usb-1532_BlackShark_V2_Pro_PS_2.4_*-event-if03" \
+              BLACKSHARK_ONCE=1 PATH="$TMP/knob-bin:$PATH" ${blacksharkKnobBin} &
+            knobPid=$!
+
+            python3 - "$TMP/knob-dev/usb-1532_BlackShark_V2_Pro_PS_2.4_test-event-if03" "$TMP/pw-id" "$TMP/wpctl.log" <<'PY'
+            import os, pathlib, struct, sys, time
+
+            fifo_path, pw_id_path, wpctl_log = sys.argv[1:4]
+            ev = struct.Struct("llHHi")
+            fd = os.open(fifo_path, os.O_WRONLY)
+            # Burst 1: 3 wheel-up ticks (with key releases & EV_SYN) -> coalesced to +6% on node 57
+            pkt1 = b"".join(
+                ev.pack(0, 0, 1, 115, 1) + ev.pack(0, 0, 0, 0, 0) + ev.pack(0, 0, 1, 115, 0) + ev.pack(0, 0, 0, 0, 0)
+                for _ in range(3)
+            )
+            os.write(fd, pkt1)
+            deadline = time.monotonic() + 2.0
+            while "set-volume -l 1.0 57 6%+" not in pathlib.Path(wpctl_log).read_text():
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+            # Simulate WirePlumber restart recycling node ID 57 -> 99 inside the 2s cache window
+            pathlib.Path(pw_id_path).write_text("99\n")
+            # Burst 2: wheel-down press + autorepeat (-4%), mute press+release+repeat, play-pause, next
+            pkt2 = (
+                ev.pack(0, 0, 1, 114, 1) + ev.pack(0, 0, 1, 114, 2) + ev.pack(0, 0, 1, 114, 0)
+                + ev.pack(0, 0, 1, 113, 1) + ev.pack(0, 0, 1, 113, 2) + ev.pack(0, 0, 1, 113, 0)
+                + ev.pack(0, 0, 1, 164, 1) + ev.pack(0, 0, 1, 164, 2) + ev.pack(0, 0, 1, 164, 0)
+                + ev.pack(0, 0, 1, 163, 1) + ev.pack(0, 0, 1, 163, 0)
+            )
+            os.write(fd, pkt2)
+            os.close(fd)
+            PY
+            wait "$knobPid"
+            grep -Fxq "set-mute 57 0" "$TMP/wpctl.log"
+            grep -Fxq "set-volume -l 1.0 57 6%+" "$TMP/wpctl.log"
+            grep -Fxq "set-mute 99 toggle" "$TMP/wpctl.log"
+            grep -Fxq "set-volume -l 1.0 99 4%-" "$TMP/wpctl.log"
+            test "$(grep -c '^set-mute 99 toggle$' "$TMP/wpctl.log")" -eq 1
+            grep -Fxq "play-pause" "$TMP/playerctl.log"
+            grep -Fxq "next" "$TMP/playerctl.log"
+            test "$(wc -l < "$TMP/playerctl.log")" -eq 2
 
             touch "$out"
           '';
